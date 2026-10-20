@@ -128,6 +128,9 @@ export const ACCESS_ROLES: AccessRole[] = [
   },
 ];
 
+/** The patient record the portal is signed in as. ponytail: one demo patient until patients get accounts. */
+export const PORTAL_PATIENT_ID = 'P001';
+
 /** Roles with clinical authority to sign medication and monitoring drafts. */
 const CLINICAL_SIGNERS = new Set<RoleId>(['doctor', 'assistant-doctor']);
 

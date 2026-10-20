@@ -13,9 +13,8 @@ import { db } from '../../data';
 import { cn } from '../../utils/cn';
 import { useAppointments } from '../../context/AppointmentsContext';
 import { useLab } from '../../context/LabContext';
+import { PORTAL_PATIENT_ID as PATIENT_ID } from '../../data/accessRoles';
 
-/** The demo patient this portal is signed in as. */
-const PATIENT_ID = 'P001';
 
 type TabId = 'visits' | 'results' | 'bills';
 
