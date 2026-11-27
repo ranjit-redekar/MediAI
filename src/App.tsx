@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Layout } from './components/layout/Layout';
 import { PortalLayout } from './components/layout/PortalLayout';
 import { RequireAuth } from './components/layout/RequireAuth';
@@ -18,13 +18,11 @@ const DoctorFormPage = lazy(() => import('./pages/Doctors/DoctorFormPage').then(
 const Appointments = lazy(() => import('./pages/Appointments').then(m => ({ default: m.Appointments })));
 const AppointmentFormPage = lazy(() => import('./pages/AppointmentFormPage').then(m => ({ default: m.AppointmentFormPage })));
 const PatientJourney = lazy(() => import('./pages/PatientJourney').then(m => ({ default: m.PatientJourney })));
-const StaffManagement = lazy(() => import('./pages/StaffManagement').then(m => ({ default: m.StaffManagement })));
-const StaffFormPage = lazy(() => import('./pages/StaffFormPage').then(m => ({ default: m.StaffFormPage })));
+const Team = lazy(() => import('./pages/Team').then(m => ({ default: m.Team })));
 const Billing = lazy(() => import('./pages/Billing').then(m => ({ default: m.Billing })));
 const Pharmacy = lazy(() => import('./pages/Pharmacy').then(m => ({ default: m.Pharmacy })));
 const Laboratory = lazy(() => import('./pages/Laboratory').then(m => ({ default: m.Laboratory })));
-const Reports = lazy(() => import('./pages/Reports').then(m => ({ default: m.Reports })));
-const AIInsights = lazy(() => import('./pages/AIInsights').then(m => ({ default: m.AIInsights })));
+const Approvals = lazy(() => import('./pages/Approvals').then(m => ({ default: m.Approvals })));
 const Settings = lazy(() => import('./pages/Settings').then(m => ({ default: m.Settings })));
 const Login = lazy(() => import('./pages/Login').then(m => ({ default: m.Login })));
 const Register = lazy(() => import('./pages/Register').then(m => ({ default: m.Register })));
@@ -62,14 +60,12 @@ function App() {
             <Route path="appointments/new" element={<AppointmentFormPage />} />
             <Route path="appointments/:id/edit" element={<AppointmentFormPage />} />
             <Route path="journey" element={<PatientJourney />} />
-            <Route path="staff" element={<StaffManagement />} />
-            <Route path="staff/new" element={<StaffFormPage />} />
-            <Route path="staff/:id/edit" element={<StaffFormPage />} />
+            <Route path="staff" element={<Team />} />
             <Route path="billing" element={<Billing />} />
             <Route path="pharmacy" element={<Pharmacy />} />
             <Route path="laboratory" element={<Laboratory />} />
-            <Route path="reports" element={<Reports />} />
-            <Route path="ai-insights" element={<AIInsights />} />
+            <Route path="approvals" element={<Approvals />} />
+            <Route path="ai-insights" element={<Navigate to="/approvals" replace />} />
             <Route path="settings" element={<Settings />} />
             <Route path="*" element={<NotFound />} />
           </Route>

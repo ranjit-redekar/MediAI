@@ -19,7 +19,6 @@ const authoredPatients: Patient[] = [
     status: 'Active',
     avatar: avatarFor('Sarah Johnson', 'Female'),
     aiRiskScore: 12,
-    aiRecommendations: ['Regular checkup in 3 months', 'Maintain current exercise routine', 'Continue antihistamine during allergy season'],
     medicalHistory: [
       {
         id: 'MH001',
@@ -84,7 +83,6 @@ const authoredPatients: Patient[] = [
     status: 'Active',
     avatar: avatarFor('Michael Chen', 'Male'),
     aiRiskScore: 45,
-    aiRecommendations: ['Monitor blood pressure weekly', 'Reduce sodium intake', 'Schedule cardiology consultation', 'Start DASH diet program'],
     medicalHistory: [
       {
         id: 'MH002',
@@ -164,7 +162,6 @@ const authoredPatients: Patient[] = [
     status: 'Active',
     avatar: avatarFor('Emily Rodriguez', 'Female'),
     aiRiskScore: 8,
-    aiRecommendations: ['Continue prenatal vitamins', 'Schedule glucose screening at 24-28 weeks', 'Monitor fetal movement daily'],
     medicalHistory: [
       {
         id: 'MH003',
@@ -232,7 +229,6 @@ const authoredPatients: Patient[] = [
     status: 'Critical',
     avatar: avatarFor('Robert Williams', 'Male'),
     aiRiskScore: 78,
-    aiRecommendations: ['Immediate cardiology follow-up', 'Consider stress test', 'Monitor for arrhythmia', 'Daily INR monitoring', 'Cardiac rehab referral'],
     medicalHistory: [
       {
         id: 'MH004',
@@ -312,7 +308,6 @@ const authoredPatients: Patient[] = [
     status: 'Active',
     avatar: avatarFor('Jennifer Lee', 'Female'),
     aiRiskScore: 32,
-    aiRecommendations: ['HbA1c recheck in 3 months', 'Diabetes education program enrollment', 'Annual foot and eye examination', 'Increase physical activity to 150 min/week'],
     medicalHistory: [
       {
         id: 'MH005',
@@ -381,7 +376,6 @@ const authoredPatients: Patient[] = [
     status: 'Active',
     avatar: avatarFor('David Martinez', 'Male'),
     aiRiskScore: 15,
-    aiRecommendations: ['Physical therapy referral (8 sessions)', 'Core strengthening program', 'Anti-inflammatory medication trial', 'Ergonomic workplace assessment'],
     medicalHistory: [
       {
         id: 'MH006',
@@ -442,7 +436,6 @@ const authoredPatients: Patient[] = [
     status: 'Inactive',
     avatar: avatarFor('Amanda Thompson', 'Female'),
     aiRiskScore: 5,
-    aiRecommendations: ['Annual wellness visit scheduled', 'Update HPV vaccine booster', 'Maintain healthy BMI'],
     medicalHistory: [
       {
         id: 'MH007',
@@ -506,7 +499,6 @@ const authoredPatients: Patient[] = [
     status: 'Active',
     avatar: avatarFor('Christopher Brown', 'Male'),
     aiRiskScore: 52,
-    aiRecommendations: ['Colonoscopy scheduling (overdue)', 'Statin therapy dose review', 'Dietary counseling', 'Cardiac risk reduction program'],
     medicalHistory: [
       {
         id: 'MH008',

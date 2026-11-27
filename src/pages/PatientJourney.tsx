@@ -31,14 +31,17 @@ import type { Medicine } from '../types';
 import type { RoleId } from '../types/access';
 import { ScheduleVisitWizard } from '../components/journey/ScheduleVisitWizard';
 import { PageHeader } from '../components/ui/PageHeader';
-import { allergyConflict, recommendMedicines } from '../data/journeyMock';
-import { db } from '../data';
+import { recommendMedicines } from '../data/journeyMock';
+import { allergyConflict, isPregnant, pregnancyConflict } from '../../supabase/functions/_shared/drugSafety.ts';
+import { todayKey } from '../utils/date';
 import { stockStatus } from '../data/pharmacy';
 import { clockNow } from '../data/demoToday';
 import { AllergyRow } from '../components/patients/AllergyRow';
 import { cn } from '../utils/cn';
 import type { JourneyStage, MedicineSuggestion, Visit } from '../types/journey';
 import { JOURNEY_STAGES } from '../types/journey';
+import { useDoctors } from '../context/DoctorsContext';
+import type { Doctor } from '../types';
 
 interface StageMeta {
   label: string;
@@ -56,7 +59,7 @@ const STAGE_META: Record<JourneyStage, StageMeta> = {
   Completed: { label: 'Completed', icon: CheckCircle2, accent: 'text-teal-300', dot: 'bg-teal-400', column: 'from-teal-500/20' }
 };
 
-const doctorOptions = db.doctors.map(d => ({ value: d.id, label: `${d.name} · ${d.specialty}` }));
+const toOption = (d: Doctor) => ({ value: d.id, label: `${d.name} · ${d.specialty}` });
 // Only what the store can actually dispense: out-of-stock and expired batches aren't offered.
 const medicineOptionsFrom = (medicines: Medicine[]) => [
   { value: '', label: 'Add medicine manually…' },
@@ -379,11 +382,12 @@ const ReceptionPanel: React.FC<{ visit: Visit }> = ({ visit }) => {
 
 const AssignDoctorPanel: React.FC<{ visit: Visit }> = ({ visit }) => {
   const { sendToDoctor } = useJourney();
+  const { doctors } = useDoctors();
   // The booked doctor, not the first name in the list: one click for the usual case.
   const [doctorId, setDoctorId] = React.useState(visit.bookedDoctor?.id ?? '');
 
   const assign = () => {
-    const doc = db.doctors.find(d => d.id === doctorId);
+    const doc = doctors.find(d => d.id === doctorId);
     if (!doc) return;
     sendToDoctor(visit.id, { id: doc.id, name: doc.name, specialty: doc.specialty });
   };
@@ -393,12 +397,12 @@ const AssignDoctorPanel: React.FC<{ visit: Visit }> = ({ visit }) => {
       <PanelHeading icon={UserRound} title="Assign to doctor" subtitle={`Checked in at ${visit.checkedInAt ?? '—'}`} />
       <GlassSelect
         label="Attending doctor"
-        options={[...(visit.bookedDoctor ? [] : [{ value: '', label: 'Choose a doctor…' }]), ...doctorOptions]}
+        options={[...(visit.bookedDoctor ? [] : [{ value: '', label: 'Choose a doctor…' }]), ...doctors.map(toOption)]}
         value={doctorId}
         onChange={e => setDoctorId(e.target.value)}
       />
       <GlassButton variant="primary" onClick={assign} disabled={!doctorId} className="w-full mt-4 flex items-center justify-center gap-2">
-        {doctorId ? `Send to ${db.doctors.find(d => d.id === doctorId)?.name}` : 'Send to doctor'}
+        {doctorId ? `Send to ${doctors.find(d => d.id === doctorId)?.name}` : 'Send to doctor'}
         <ArrowRight className="w-4 h-4" />
       </GlassButton>
     </div>
@@ -407,28 +411,45 @@ const AssignDoctorPanel: React.FC<{ visit: Visit }> = ({ visit }) => {
 
 const ConsultationPanel: React.FC<{ visit: Visit }> = ({ visit }) => {
   const { updateConsultation, addPrescriptionItem, removePrescriptionItem, referToDoctor, sendToPharmacy, finishVisit } = useJourney();
+  const { doctors } = useDoctors();
+  const doctorOptions = doctors.map(toOption);
   const active = visit.consultations.find(c => !c.completed) ?? visit.consultations[visit.consultations.length - 1];
-  const allergies = usePatients().getPatient(visit.patientId)?.allergies;
+  const patient = usePatients().getPatient(visit.patientId);
+  const allergies = patient?.allergies;
+  const pregnant = isPregnant(patient?.medicalHistory, todayKey());
+  // Only a role that signs medication sends a prescription to the store; an assistant refers it.
+  const { role } = useSession();
+  const canSign = role.actionKinds.includes('medication');
   const { medicines } = usePharmacy();
   const medicineOptions = React.useMemo(() => medicineOptionsFrom(medicines), [medicines]);
   // Drafted as soon as the consult opens, from the visit reason — the doctor
   // adds what fits instead of typing a diagnosis first and asking.
   const [suggestions, setSuggestions] = React.useState<MedicineSuggestion[] | null>(() =>
-    visit.prescription.length ? null : recommendMedicines(`${active?.diagnosis ?? ''} ${visit.reason}`, visit.symptoms, allergies));
+    visit.prescription.length ? null : recommendMedicines(`${active?.diagnosis ?? ''} ${visit.reason}`, visit.symptoms, allergies, pregnant));
   const [manualMed, setManualMed] = React.useState('');
   const [allergyBlock, setAllergyBlock] = React.useState<string | null>(null);
+  // Pregnancy is a clinical judgement, not an absolute: picking the drug a second time adds it.
+  const [pregnancyWarn, setPregnancyWarn] = React.useState<{ medId: string; text: string } | null>(null);
   const [referId, setReferId] = React.useState('');
 
   if (!active) return null;
 
-  const runAI = () => setSuggestions(recommendMedicines(`${active.diagnosis} ${visit.reason}`, visit.symptoms, allergies));
+  const runAI = () => setSuggestions(recommendMedicines(`${active.diagnosis} ${visit.reason}`, visit.symptoms, allergies, pregnant));
+  const hasDiagnosis = active.diagnosis.trim() !== '';
 
   const addManual = (medId: string) => {
     const med = medicines.find(m => m.id === medId);
     if (!med) return;
     const clash = allergyConflict(med.name, allergies);
     setAllergyBlock(clash ? `${med.name} not added — ${visit.patientName} has a recorded ${clash} allergy.` : null);
-    if (clash) return;
+    if (clash) { setManualMed(''); return; }
+    const avoid = pregnant ? pregnancyConflict(med.name) : undefined;
+    if (avoid && pregnancyWarn?.medId !== med.id) {
+      setPregnancyWarn({ medId: med.id, text: `${med.name} not added — ${visit.patientName} is pregnant and ${avoid} are avoided in pregnancy. Pick it again to prescribe it anyway.` });
+      setManualMed('');
+      return;
+    }
+    setPregnancyWarn(null);
     addPrescriptionItem(visit.id, {
       medicineId: med.id,
       name: med.name,
@@ -453,7 +474,7 @@ const ConsultationPanel: React.FC<{ visit: Visit }> = ({ visit }) => {
   };
 
   const refer = () => {
-    const doc = db.doctors.find(d => d.id === referId);
+    const doc = doctors.find(d => d.id === referId);
     if (!doc) return;
     referToDoctor(visit.id, { id: doc.id, name: doc.name, specialty: doc.specialty });
     setReferId('');
@@ -588,6 +609,11 @@ const ConsultationPanel: React.FC<{ visit: Visit }> = ({ visit }) => {
               {allergyBlock}
             </p>
           )}
+          {pregnancyWarn && (
+            <p role="alert" className="mt-2 px-3 py-2 rounded-lg border border-amber-500/40 bg-amber-500/10 text-xs font-semibold text-app">
+              {pregnancyWarn.text}
+            </p>
+          )}
         </div>
       </div>
 
@@ -606,13 +632,18 @@ const ConsultationPanel: React.FC<{ visit: Visit }> = ({ visit }) => {
           </div>
         </div>
         {/* A visit that needs nothing from the store ends here — it used to have no way out. */}
-        {visit.prescription.length > 0 ? (
-          <GlassButton variant="primary" onClick={() => sendToPharmacy(visit.id)} className="w-full flex items-center justify-center gap-2">
+        {!hasDiagnosis && (
+          <p className="text-xs text-amber-300">Enter a diagnosis to finish the consultation.</p>
+        )}
+        {visit.prescription.length > 0 && !canSign ? (
+          <p className="text-xs text-amber-300">A doctor signs prescriptions. Refer this visit to a supervising doctor above to send it to the store.</p>
+        ) : visit.prescription.length > 0 ? (
+          <GlassButton variant="primary" onClick={() => sendToPharmacy(visit.id)} disabled={!hasDiagnosis} className="w-full flex items-center justify-center gap-2">
             <Pill className="w-4 h-4" />
             Send prescription to medical store
           </GlassButton>
         ) : (
-          <GlassButton variant="primary" onClick={() => finishVisit(visit.id)} className="w-full flex items-center justify-center gap-2">
+          <GlassButton variant="primary" onClick={() => finishVisit(visit.id)} disabled={!hasDiagnosis} className="w-full flex items-center justify-center gap-2">
             <CheckCircle2 className="w-4 h-4" />
             Finish visit — no medicines
           </GlassButton>
@@ -623,8 +654,11 @@ const ConsultationPanel: React.FC<{ visit: Visit }> = ({ visit }) => {
 };
 
 const PharmacyPanel: React.FC<{ visit: Visit }> = ({ visit }) => {
-  const { dispenseMedicine, completeVisit } = useJourney();
+  const { dispenseMedicine, returnToDoctor, finishVisit } = useJourney();
+  // Checked again here: an allergy recorded after the consult must still stop the hand-over.
+  const allergies = usePatients().getPatient(visit.patientId)?.allergies;
   const allDispensed = visit.prescription.length > 0 && visit.prescription.every(p => p.dispensed);
+  const blocked = visit.prescription.some(p => !p.dispensed && allergyConflict(p.name, allergies));
   const lastDoctor = visit.consultations[visit.consultations.length - 1];
 
   return (
@@ -639,9 +673,11 @@ const PharmacyPanel: React.FC<{ visit: Visit }> = ({ visit }) => {
       )}
 
       <div className="space-y-2">
-        {visit.prescription.map(p => (
-          <div key={p.id} className={cn('flex items-center gap-3 p-3 rounded-xl border',
-            p.dispensed ? 'border-emerald-500/30 bg-emerald-500/10' : 'border-white/10 bg-white/5')}>
+        {visit.prescription.map(p => {
+          const clash = p.dispensed ? undefined : allergyConflict(p.name, allergies);
+          return (
+          <div key={p.id} className={cn('flex flex-wrap items-center gap-3 p-3 rounded-xl border',
+            p.dispensed ? 'border-emerald-500/30 bg-emerald-500/10' : clash ? 'border-red-500/40 bg-red-500/10' : 'border-white/10 bg-white/5')}>
             <Pill className={cn('w-4 h-4 flex-shrink-0', p.dispensed ? 'text-emerald-400' : 'text-white/50')} />
             <div className="flex-1 min-w-0">
               <p className="text-sm text-white truncate">{p.name}</p>
@@ -649,16 +685,26 @@ const PharmacyPanel: React.FC<{ visit: Visit }> = ({ visit }) => {
             </div>
             {p.dispensed ? (
               <span className="flex items-center gap-1 text-xs text-emerald-300"><CheckCircle2 className="w-4 h-4" /> Dispensed</span>
+            ) : clash ? (
+              <p role="alert" className="w-full text-xs font-semibold text-app">
+                Not dispensed: {visit.patientName} has a recorded {clash} allergy.
+              </p>
             ) : (
               <GlassButton size="sm" variant="ghost" onClick={() => dispenseMedicine(visit.id, p.id)}>Dispense</GlassButton>
             )}
           </div>
-        ))}
+          );
+        })}
       </div>
 
+      {blocked && (
+        <GlassButton variant="danger" onClick={() => returnToDoctor(visit.id)} className="w-full flex items-center justify-center gap-2">
+          Send back to {lastDoctor?.doctorName ?? 'the prescriber'}
+        </GlassButton>
+      )}
       <GlassButton
         variant="primary"
-        onClick={() => completeVisit(visit.id)}
+        onClick={() => finishVisit(visit.id)}
         disabled={!allDispensed}
         className="w-full flex items-center justify-center gap-2"
       >

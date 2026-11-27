@@ -53,7 +53,6 @@ export const DoctorForm: React.FC<DoctorFormProps> = ({
     email: '',
     department: 'General Medicine',
     status: 'Available',
-    rating: 5,
     patientsCount: 0,
   });
 
@@ -132,15 +131,6 @@ export const DoctorForm: React.FC<DoctorFormProps> = ({
           value={formData.status}
           onChange={(e) => handleChange('status', e.target.value)}
           options={statuses}
-        />
-        <GlassInput
-          label="Rating"
-          type="number"
-          min="0"
-          max="5"
-          step="0.1"
-          value={formData.rating}
-          onChange={(e) => handleChange('rating', parseFloat(e.target.value))}
         />
         <GlassInput
           label="Patients Count"

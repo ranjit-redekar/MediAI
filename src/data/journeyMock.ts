@@ -1,10 +1,11 @@
 import { medicines, stockStatus } from './pharmacy';
 import { appointments } from './appointments';
-import type { Appointment } from '../types';
+import type { Appointment, Patient } from '../types';
 import { patients } from './patients';
 import { todayKey } from '../utils/date';
 import { todayAt } from './demoToday';
 import type { MedicineSuggestion, Visit } from '../types/journey';
+import { allergyConflict, isPregnant, pregnancyConflict } from '../../supabase/functions/_shared/drugSafety.ts';
 
 // --- AI medicine recommendation engine -------------------------------------
 // Keywords are diagnoses and named conditions, never symptoms or screenings:
@@ -43,7 +44,7 @@ const RULES: Rule[] = [
     keywords: ['hypertension', 'high blood pressure'],
     category: 'Antihypertensive',
     dosage: '1 tablet once daily, morning',
-    rationale: 'Elevated blood pressure — ACE inhibitor for first-line control.',
+    rationale: 'Elevated blood pressure — first-line antihypertensive.',
     confidence: 85
   },
   {
@@ -97,20 +98,7 @@ const RULES: Rule[] = [
   }
 ];
 
-/** Allergy names that cover a whole drug class, so "Penicillin" also blocks Amoxicillin. */
-const ALLERGY_CLASSES: Record<string, RegExp> = {
-  penicillin: /cillin/i,
-  sulfonamides: /sulfa/i,
-  nsaids: /ibuprofen|naproxen|diclofenac|aspirin/i,
-};
-
-/** The recorded allergy this medicine would trigger, if any. */
-export function allergyConflict(medicineName: string, allergies: string[] = []): string | undefined {
-  const name = medicineName.toLowerCase();
-  return allergies.find(a => name.includes(a.toLowerCase()) || ALLERGY_CLASSES[a.toLowerCase()]?.test(name));
-}
-
-export function recommendMedicines(diagnosis: string, symptoms: string[], allergies: string[] = []): MedicineSuggestion[] {
+export function recommendMedicines(diagnosis: string, symptoms: string[], allergies: string[] = [], pregnant = false): MedicineSuggestion[] {
   const haystack = `${diagnosis} ${symptoms.join(' ')}`.toLowerCase();
   const suggestions: MedicineSuggestion[] = [];
   const usedCategories = new Set<string>();
@@ -122,18 +110,21 @@ export function recommendMedicines(diagnosis: string, symptoms: string[], allerg
     if (!matched) continue;
     // Never suggest a batch that can't be dispensed: out of stock or expired.
     // …and never one the patient is allergic to.
-    const med = medicines.find(m =>
+    // …nor, in pregnancy, one to avoid then (the next drug in the class is offered instead).
+    const candidates = medicines.filter(m =>
       m.category === rule.category &&
       (stockStatus(m) === 'In Stock' || stockStatus(m) === 'Low Stock') &&
       !allergyConflict(m.name, allergies));
+    const med = candidates.find(m => !pregnant || !pregnancyConflict(m.name));
     if (!med) continue;
+    const avoided = pregnant ? candidates.map(m => pregnancyConflict(m.name)).find(Boolean) : undefined;
     usedCategories.add(rule.category);
     suggestions.push({
       medicineId: med.id,
       name: med.name,
       category: med.category,
       dosage: rule.dosage,
-      rationale: rule.rationale,
+      rationale: avoided ? `${rule.rationale} Pregnant: ${avoided} avoided.` : rule.rationale,
       confidence: rule.confidence
     });
   }
@@ -162,8 +153,8 @@ const isTodayInPerson = (a: Appointment, today: string) =>
   a.date === today && a.type === 'In-Person' && (a.status === 'Completed' || a.status === 'Scheduled');
 
 /** One appointment as a journey visit at the given stage. */
-function toVisit(a: Appointment, stage: Visit['stage'], prescription: Visit['prescription'] = []): Visit | null {
-  const patient = patients.find(p => p.id === a.patientId);
+function toVisit(a: Appointment, stage: Visit['stage'], prescription: Visit['prescription'] = [], people: Patient[] = patients): Visit | null {
+  const patient = people.find(p => p.id === a.patientId);
   if (!patient) return null;
   const seen = stage === 'Pharmacy' || stage === 'Completed';
   return {
@@ -186,7 +177,6 @@ function toVisit(a: Appointment, stage: Visit['stage'], prescription: Visit['pre
       ? [{ id: `C-${a.id}`, doctorId: a.doctorId, doctorName: a.doctorName, specialty: a.specialty, diagnosis: a.notes ?? '', notes: a.notes ?? '', completed: true }]
       : [],
     prescription,
-    pharmacyStatus: stage === 'Completed' ? 'Fulfilled' : 'Awaiting',
   };
 }
 
@@ -197,8 +187,10 @@ function buildTodayVisits(): Visit[] {
     .sort((a, b) => a.time.localeCompare(b.time));
   // The visit's own reason drives everything here. The patient's latest record
   // may be about something else entirely (an allergy flare vs. a fatigue workup).
-  const suggestionFor = (a: Appointment) =>
-    recommendMedicines(a.notes ?? '', [], patients.find(p => p.id === a.patientId)?.allergies).slice(0, 1);
+  const suggestionFor = (a: Appointment) => {
+    const patient = patients.find(p => p.id === a.patientId);
+    return recommendMedicines(a.notes ?? '', [], patient?.allergies, isPregnant(patient?.medicalHistory, today)).slice(0, 1);
+  };
   // The latest finished consult that produced a prescription is the one at the store.
   const atStoreAppt = booked.filter(a => a.status === 'Completed' && suggestionFor(a).length > 0).at(-1);
   const firstWaiting = booked.find(a => a.status === 'Scheduled');
@@ -223,16 +215,23 @@ function buildTodayVisits(): Visit[] {
  * was removed drops off unless it's already under way. Progress through the
  * stages lives in `stored`; the book decides who is on the board at all.
  */
-export function mergeWithBook(stored: Visit[], book: Appointment[]): Visit[] {
+export function mergeWithBook(stored: Visit[], book: Appointment[], people: Patient[] = patients): Visit[] {
   const today = todayKey();
   const booked = book.filter(a => isTodayInPerson(a, today));
   const bookedIds = new Set(booked.map(a => `V-${a.id}`));
   const storedIds = new Set(stored.map(v => v.id));
   const fromBook = (id: string) => id.startsWith('V-A');
-  const kept = stored.filter(v => !fromBook(v.id) || bookedIds.has(v.id) || v.stage !== 'Scheduled');
+  // Not yet arrived = nothing to keep, so it mirrors the book: an edited time or
+  // doctor shows here, and a booking closed elsewhere shows as done.
+  // Live patients, so someone registered today and booked in still makes the board.
+  const fresh = (a: Appointment) => toVisit(a, a.status === 'Completed' ? 'Completed' : 'Scheduled', [], people);
+  const byId = new Map(booked.map(a => [`V-${a.id}`, a]));
+  const kept = stored
+    .filter(v => !fromBook(v.id) || bookedIds.has(v.id) || v.stage !== 'Scheduled')
+    .map(v => (v.stage === 'Scheduled' && byId.has(v.id) ? fresh(byId.get(v.id)!) ?? v : v));
   const added = booked
     .filter(a => !storedIds.has(`V-${a.id}`))
-    .map(a => toVisit(a, 'Scheduled'))
+    .map(fresh)
     .filter((v): v is Visit => v !== null);
   return [...kept, ...added];
 }

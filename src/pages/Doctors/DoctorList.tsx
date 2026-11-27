@@ -11,6 +11,8 @@ import { useDoctors } from '../../context/DoctorsContext';
 import type { Doctor } from '../../types';
 import { cn } from '../../utils/cn';
 import { useAppointments } from '../../context/AppointmentsContext';
+import { orphanedBy } from '../../data/workflowDrafts';
+import { todayKey } from '../../utils/date';
 
 const STATUS_CONFIG = {
   Available: { dot: 'bg-emerald-500', text: 'text-emerald-400', bg: 'bg-emerald-500/20', border: 'border-emerald-500/30' },
@@ -48,6 +50,14 @@ export const DoctorList: React.FC = () => {
   });
 
   const resetFilters = () => { setSearchTerm(''); setStatusFilter('All'); };
+
+  // What removal does to their bookings, said before it happens.
+  const orphans = selectedDoctor ? orphanedBy(selectedDoctor, appointments, doctors, todayKey()) : null;
+  const removalNote = !orphans || orphans.count === 0
+    ? 'They have no upcoming bookings.'
+    : orphans.covered
+      ? `Their ${orphans.count} upcoming booking${orphans.count === 1 ? '' : 's'} will be drafted in Approvals for reassignment to another ${selectedDoctor!.specialty} doctor.`
+      : `Their ${orphans.count} upcoming booking${orphans.count === 1 ? '' : 's'} can't be reassigned: nobody else practises ${selectedDoctor!.specialty}. Rebook those patients yourself first.`;
 
   const handleDelete = () => {
     if (selectedDoctor) {
@@ -234,7 +244,7 @@ export const DoctorList: React.FC = () => {
         onClose={() => { setIsDeleteModalOpen(false); setSelectedDoctor(null); }}
         onConfirm={handleDelete}
         title="Delete Doctor"
-        message="Are you sure you want to delete this doctor? This action cannot be undone."
+        message={`Are you sure you want to delete this doctor? This action cannot be undone. ${removalNote}`}
         itemName={selectedDoctor?.name}
       />
     </div>

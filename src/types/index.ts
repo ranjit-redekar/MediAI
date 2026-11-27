@@ -18,7 +18,6 @@ export interface Patient {
   allergies?: string[];
   medicalHistory?: MedicalRecord[];
   aiRiskScore?: number;
-  aiRecommendations?: string[];
 }
 
 export interface VitalSigns {
@@ -51,7 +50,6 @@ export interface MedicalRecord {
   vitals?: VitalSigns;
   labResults?: LabResultItem[];
   followUpDate?: string;
-  attachments?: string[];
 }
 
 export interface Doctor {
@@ -66,7 +64,6 @@ export interface Doctor {
   email: string;
   schedule: Schedule[];
   status: 'Available' | 'Busy' | 'Offline';
-  rating: number;
   patientsCount: number;
   avatar?: string;
   department: string;
@@ -74,8 +71,6 @@ export interface Doctor {
   achievements?: string[];
   languages?: string[];
   consultationFee?: number;
-  totalAppointments?: number;
-  completionRate?: number;
   joinedDate?: string;
 }
 
@@ -112,6 +107,10 @@ export interface Bill {
   total: number;
   status: 'Paid' | 'Pending' | 'Overdue';
   paymentMethod?: string;
+  /** The Today-board visit this invoice bills, so a visit is invoiced once. */
+  visitId?: string;
+  /** Date (YYYY-MM-DD) a payment reminder was last opened for this invoice. */
+  remindedAt?: string;
 }
 
 export interface BillItem {
@@ -158,6 +157,11 @@ export interface LabTest {
   /** A critical value was phoned to the ordering clinician (read-back done). */
   criticalCalledAt?: number;
   criticalCalledBy?: string;
+  /** Results entered here wait for a clinician before the patient sees them. Seeded history is already reviewed. */
+  awaitingReview?: boolean;
+  /** What the patient reads in the portal once a clinician has signed the result off. */
+  patientNote?: string;
+  reviewedBy?: string;
 }
 
 export interface TestResult {
@@ -177,17 +181,6 @@ export interface AIInsight {
   recommendations: string[];
   createdAt: string;
   severity: 'Low' | 'Medium' | 'High' | 'Critical';
-}
-
-export interface DashboardStats {
-  totalPatients: number;
-  totalDoctors: number;
-  todayAppointments: number;
-  pendingBills: number;
-  monthlyRevenue: number;
-  patientGrowth: number;
-  appointmentGrowth: number;
-  revenueGrowth: number;
 }
 
 export interface NavItem {

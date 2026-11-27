@@ -2,19 +2,20 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Command, Search, ArrowRight, CornerDownLeft, Users, UserRound,
-  LayoutDashboard, Calendar, CreditCard, Pill, FlaskConical, FileText,
+  LayoutDashboard, Calendar, CreditCard, Pill, FlaskConical,
   Settings as SettingsIcon, Brain, Route, UserCog, Plus,
 } from 'lucide-react';
-import { db } from '../../../data';
 import { cn } from '../../../utils/cn';
 import { useSession } from '../../../context/SessionContext';
+import { usePatients } from '../../../context/PatientsContext';
+import { useDoctors } from '../../../context/DoctorsContext';
 
 interface CommandPaletteProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
-type Group = 'Actions' | 'Pages' | 'Patients' | 'Doctors' | 'AI Agents';
+type Group = 'Actions' | 'Pages' | 'Patients' | 'Doctors';
 
 interface CommandAction {
   id: string;
@@ -29,7 +30,7 @@ interface CommandAction {
   onSelect: () => void;
 }
 
-const GROUP_ORDER: Group[] = ['Actions', 'Pages', 'Patients', 'Doctors', 'AI Agents'];
+const GROUP_ORDER: Group[] = ['Actions', 'Pages', 'Patients', 'Doctors'];
 
 export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose }) => {
   const navigate = useNavigate();
@@ -38,6 +39,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
   const [query, setQuery] = React.useState('');
   const [activeIndex, setActiveIndex] = React.useState(0);
   const { can } = useSession();
+  const { patients } = usePatients();
+  const { doctors } = useDoctors();
 
   const go = React.useCallback((path: string) => () => navigate(path), [navigate]);
 
@@ -54,16 +57,15 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
       { id: 'p-doctors', path: '/doctors', label: 'Doctors', description: 'Clinician directory', group: 'Pages', icon: <UserRound className="w-4 h-4 text-app-subtle" />, onSelect: go('/doctors') },
       { id: 'p-appts', path: '/appointments', label: 'Appointments', description: 'Calendar and booking', group: 'Pages', keywords: 'appointments calendar', icon: <Calendar className="w-4 h-4 text-app-subtle" />, onSelect: go('/appointments') },
       { id: 'p-journey', path: '/journey', label: 'Today', description: 'Arrivals, consults and the medical store', group: 'Pages', icon: <Route className="w-4 h-4 text-app-subtle" />, onSelect: go('/journey') },
-      { id: 'p-staff', path: '/staff', label: 'Staff Management', description: 'Workforce directory', group: 'Pages', icon: <UserCog className="w-4 h-4 text-app-subtle" />, onSelect: go('/staff') },
+      { id: 'p-staff', path: '/staff', label: 'Team', description: 'Who can sign in, and invites', group: 'Pages', icon: <UserCog className="w-4 h-4 text-app-subtle" />, onSelect: go('/staff') },
       { id: 'p-billing', path: '/billing', label: 'Billing', description: 'Invoices and payments', group: 'Pages', keywords: 'invoice finance revenue', icon: <CreditCard className="w-4 h-4 text-app-subtle" />, onSelect: go('/billing') },
       { id: 'p-pharmacy', path: '/pharmacy', label: 'Pharmacy', description: 'Medicine inventory', group: 'Pages', keywords: 'stock medicine drugs', icon: <Pill className="w-4 h-4 text-app-subtle" />, onSelect: go('/pharmacy') },
       { id: 'p-lab', path: '/laboratory', label: 'Laboratory', description: 'Lab orders and results', group: 'Pages', keywords: 'tests results', icon: <FlaskConical className="w-4 h-4 text-app-subtle" />, onSelect: go('/laboratory') },
-      { id: 'p-reports', path: '/reports', label: 'Reports', description: 'Export and analytics', group: 'Pages', icon: <FileText className="w-4 h-4 text-app-subtle" />, onSelect: go('/reports') },
-      { id: 'p-insights', path: '/ai-insights', label: 'AI Insights', description: 'Risk alerts and recommendations', group: 'Pages', icon: <Brain className="w-4 h-4 text-violet-400" />, onSelect: go('/ai-insights') },
+      { id: 'p-approvals', path: '/approvals', label: 'Approvals', description: 'Drafted work waiting on you', group: 'Pages', icon: <Brain className="w-4 h-4 text-violet-400" />, onSelect: go('/approvals') },
       { id: 'p-settings', path: '/settings', label: 'Settings', description: 'Profile, theme, notifications', group: 'Pages', keywords: 'preferences theme appearance', icon: <SettingsIcon className="w-4 h-4 text-app-subtle" />, onSelect: go('/settings') },
     ];
 
-    const patients: CommandAction[] = db.patients.map(p => ({
+    const patientItems: CommandAction[] = patients.map(p => ({
       id: `patient-${p.id}`,
       path: '/patients',
       label: p.name,
@@ -74,7 +76,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
       onSelect: go(`/patients/${p.id}`),
     }));
 
-    const doctors: CommandAction[] = db.doctors.map(d => ({
+    const doctorItems: CommandAction[] = doctors.map(d => ({
       id: `doctor-${d.id}`,
       path: '/doctors',
       label: d.name,
@@ -85,8 +87,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
       onSelect: go(`/doctors/${d.id}`),
     }));
 
-    return [...quickActions, ...pages, ...patients, ...doctors].filter(a => can(a.path));
-  }, [go, can]);
+    return [...quickActions, ...pages, ...patientItems, ...doctorItems].filter(a => can(a.path));
+  }, [go, can, patients, doctors]);
 
   const q = query.trim().toLowerCase();
   const filtered = React.useMemo(() => {

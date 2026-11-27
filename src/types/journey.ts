@@ -38,7 +38,6 @@ export interface Consultation {
   completed: boolean;
 }
 
-export type PharmacyStatus = 'Awaiting' | 'Dispensing' | 'Fulfilled';
 
 export interface Visit {
   id: string;
@@ -61,7 +60,6 @@ export interface Visit {
   bookedDoctor?: { id: string; name: string; specialty: string };
   consultations: Consultation[];
   prescription: PrescribedMedicine[];
-  pharmacyStatus: PharmacyStatus;
 }
 
 export interface MedicineSuggestion {

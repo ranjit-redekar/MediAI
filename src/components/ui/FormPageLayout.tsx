@@ -1,5 +1,6 @@
 import React from 'react';
 import { ArrowLeft } from 'lucide-react';
+import { EmptyState } from './EmptyState';
 import { useNavigate } from 'react-router-dom';
 import { GlassCard } from './GlassCard';
 import { cn } from '../../utils/cn';
@@ -11,6 +12,8 @@ interface FormPageLayoutProps {
   backTo: string;
   icon?: React.ReactNode;
   children: React.ReactNode;
+  /** The edit link points at a record that doesn't exist: show that instead of a blank form that would create one. */
+  missing?: boolean;
 }
 
 /**
@@ -18,9 +21,20 @@ interface FormPageLayoutProps {
  * and a roomy card for the form — ideal when forms have many fields/sections.
  */
 export const FormPageLayout: React.FC<FormPageLayoutProps> = ({
-  title, subtitle, backLabel, backTo, icon, children
+  title, subtitle, backLabel, backTo, icon, children, missing
 }) => {
   const navigate = useNavigate();
+  if (missing) {
+    return (
+      <GlassCard hover={false} padding="lg" className="max-w-md mx-auto mt-16">
+        <EmptyState
+          title="Record not found"
+          description="Nothing matches this link. It may have been removed."
+          action={{ label: backLabel, onClick: () => navigate(backTo), icon: ArrowLeft }}
+        />
+      </GlassCard>
+    );
+  }
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <button

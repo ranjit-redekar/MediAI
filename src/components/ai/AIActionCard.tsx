@@ -1,13 +1,20 @@
 import React, { useState } from 'react';
 import {
   CalendarPlus, FlaskConical, Pill, Stethoscope, Activity, Send, GraduationCap,
-  Check, X, Pencil, Info, Undo2, ShieldCheck, Clock, Lock, Package,
+  Check, X, Pencil, Info, Undo2, ShieldCheck, Clock, Lock, Package, FileSignature, Receipt,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { GlassButton } from '../ui/GlassButton';
 import { GlassInput } from '../ui/GlassInput';
 import { useAIActions } from '../../context/AIActionsContext';
 import { useToast } from '../../context/ToastContext';
+import { useDoctors } from '../../context/DoctorsContext';
+import { useAppointments } from '../../context/AppointmentsContext';
+import { dateLabel, slotLabel } from '../../data/aiActions';
+import { slotProblem } from '../../data/slots';
+import { todayKey } from '../../utils/date';
+import { usePatients } from '../../context/PatientsContext';
+import { allergyConflict, isPregnant, pregnancyConflict } from '../../../supabase/functions/_shared/drugSafety.ts';
 import { cn } from '../../utils/cn';
 import type { AIAction, AIActionKind } from '../../types/aiActions';
 
@@ -20,6 +27,8 @@ const KIND_META: Record<AIActionKind, { icon: LucideIcon; tint: string; ring: st
   outreach:    { icon: Send,          tint: 'text-emerald-400', ring: 'bg-emerald-500/15', verb: 'Sent' },
   education:   { icon: GraduationCap, tint: 'text-teal-400',    ring: 'bg-teal-500/15',    verb: 'Enrolled' },
   stock:       { icon: Package,       tint: 'text-orange-400',  ring: 'bg-orange-500/15',  verb: 'Actioned' },
+  record:      { icon: FileSignature, tint: 'text-sky-400',     ring: 'bg-sky-500/15',     verb: 'Signed' },
+  billing:     { icon: Receipt,       tint: 'text-lime-400',    ring: 'bg-lime-500/15',    verb: 'Done' },
 };
 
 /**
@@ -37,12 +46,31 @@ export const AIActionCard: React.FC<{ action: AIAction; index?: number; stacked?
   const [showWhy, setShowWhy] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(action.detail);
+  // A draft that books or orders is edited as its slot, so the text and what gets done can't disagree.
+  const [date, setDate] = useState(action.booking?.date ?? action.labOrder?.collectOn ?? '');
+  const [time, setTime] = useState(action.booking?.time ?? '');
+  const { doctors } = useDoctors();
+  const { appointments } = useAppointments();
+  const bookingDoctor = action.booking && doctors.find(d => d.id === action.booking!.doctorId);
+  const problem = !date
+    ? 'Pick a date.'
+    : date < todayKey()
+      ? 'That date has passed.'
+      : action.booking && bookingDoctor && (date !== action.booking.date || time !== action.booking.time)
+        ? slotProblem(bookingDoctor, appointments, date, time)
+        : null;
 
   const status = statusOf(action.id);
   const { icon: Icon, tint, ring, verb } = KIND_META[action.kind];
   // A role only approves the kinds of work it owns; everything else is visible
   // but read-only, so nobody is left wondering where a draft went.
   const owned = canAction(action);
+
+  // Medication drafts are checked against the patient as they are now, and again after every edit.
+  const patient = usePatients().getPatient(action.patientId);
+  const orderText = `${action.label} ${action.detail}`;
+  const allergy = action.kind === 'medication' ? allergyConflict(orderText, patient?.allergies) : undefined;
+  const pregnancy = action.kind === 'medication' && isPregnant(patient?.medicalHistory, todayKey()) ? pregnancyConflict(orderText) : undefined;
 
   const handleApprove = () => {
     approve(action.id);
@@ -62,8 +90,33 @@ export const AIActionCard: React.FC<{ action: AIAction; index?: number; stacked?
     });
   };
 
+  /** Swaps the old slot's text for the new one; appends it if the text no longer contains it. */
+  const retext = (from: string, to: string) =>
+    from === to ? action.detail : action.detail.includes(from) ? action.detail.replaceAll(from, to) : `${action.detail} · ${to}`;
+
+  const cancelEdit = () => {
+    setDraft(action.detail);
+    setDate(action.booking?.date ?? action.labOrder?.collectOn ?? '');
+    setTime(action.booking?.time ?? '');
+    setEditing(false);
+  };
+
   const saveEdit = () => {
-    amend(action.id, draft.trim() || action.detail);
+    if (action.booking) {
+      if (problem) return;
+      amend(action.id, {
+        booking: { ...action.booking, date, time },
+        detail: retext(slotLabel(action.booking.date, action.booking.time), slotLabel(date, time)),
+      });
+    } else if (action.labOrder) {
+      if (problem) return;
+      amend(action.id, {
+        labOrder: { ...action.labOrder, collectOn: date },
+        detail: retext(dateLabel(action.labOrder.collectOn), dateLabel(date)),
+      });
+    } else {
+      amend(action.id, { detail: draft.trim() || action.detail });
+    }
     setEditing(false);
     toast('Draft updated', { description: 'Your changes replaced the AI’s suggestion.', variant: 'info' });
   };
@@ -155,22 +208,60 @@ export const AIActionCard: React.FC<{ action: AIAction; index?: number; stacked?
           </div>
 
           {editing ? (
-            <div className="mt-2 flex flex-col sm:flex-row gap-2">
-              <GlassInput
-                value={draft}
-                onChange={e => setDraft(e.target.value)}
-                aria-label={`Edit details for ${action.label}`}
-                className="h-9 text-xs"
-              />
-              <div className="flex gap-2 flex-shrink-0">
-                <GlassButton size="sm" variant="primary" onClick={saveEdit}>Save</GlassButton>
-                <GlassButton size="sm" variant="ghost" onClick={() => { setDraft(action.detail); setEditing(false); }}>
-                  Cancel
-                </GlassButton>
+            <div className="mt-2">
+              <div className="flex flex-col sm:flex-row gap-2">
+                {action.booking || action.labOrder ? (
+                  <>
+                    <GlassInput
+                      type="date"
+                      value={date}
+                      min={todayKey()}
+                      onChange={e => setDate(e.target.value)}
+                      aria-label={action.booking ? 'Visit date' : 'Collection date'}
+                      className="h-9 text-xs"
+                    />
+                    {action.booking && (
+                      <GlassInput
+                        type="time"
+                        step={1800}
+                        value={time}
+                        onChange={e => setTime(e.target.value)}
+                        aria-label="Visit time"
+                        className="h-9 text-xs"
+                      />
+                    )}
+                  </>
+                ) : (
+                  <GlassInput
+                    value={draft}
+                    onChange={e => setDraft(e.target.value)}
+                    aria-label={`Edit details for ${action.label}`}
+                    className="h-9 text-xs"
+                  />
+                )}
+                <div className="flex gap-2 flex-shrink-0">
+                  <GlassButton size="sm" variant="primary" onClick={saveEdit} disabled={!!problem && !!(action.booking || action.labOrder)}>Save</GlassButton>
+                  <GlassButton size="sm" variant="ghost" onClick={cancelEdit}>
+                    Cancel
+                  </GlassButton>
+                </div>
               </div>
+              {problem && (action.booking || action.labOrder) && (
+                <p role="alert" className="text-[11px] text-amber-500 mt-1.5">{problem}</p>
+              )}
             </div>
           ) : (
             <p className="text-xs text-app-muted mt-1 leading-relaxed">{action.detail}</p>
+          )}
+          {allergy && (
+            <p role="alert" className="mt-2 px-2.5 py-1.5 rounded-lg border border-red-500/30 bg-red-500/10 text-[11px] font-semibold text-app">
+              Can't approve: {action.patientName} has a recorded {allergy} allergy. Edit the drug or dismiss the draft.
+            </p>
+          )}
+          {pregnancy && !allergy && (
+            <p role="alert" className="mt-2 px-2.5 py-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 text-[11px] font-semibold text-app">
+              {action.patientName} is pregnant: {pregnancy} are avoided in pregnancy. Approve only if you mean to.
+            </p>
           )}
 
           <button
@@ -192,13 +283,16 @@ export const AIActionCard: React.FC<{ action: AIAction; index?: number; stacked?
 
         {!editing && (
           <div className={cn('flex items-center justify-end gap-1 flex-shrink-0 w-full', !stacked && 'sm:w-auto')}>
-            <button
-              onClick={() => setEditing(true)}
-              aria-label={`Edit ${action.label}`}
-              className="p-1.5 rounded-lg text-app-subtle hover:text-app hover:bg-[var(--surface-2)] transition-colors focus-ring"
-            >
-              <Pencil className="w-3.5 h-3.5" />
-            </button>
+            {/* ponytail: a filed record or patient note isn't edited here yet — the text would change, not what's filed. */}
+            {!action.record && !action.labReview && (
+              <button
+                onClick={() => setEditing(true)}
+                aria-label={`Edit ${action.label}`}
+                className="p-1.5 rounded-lg text-app-subtle hover:text-app hover:bg-[var(--surface-2)] transition-colors focus-ring"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+              </button>
+            )}
             <button
               onClick={handleDismiss}
               aria-label={`Dismiss ${action.label}`}
@@ -206,7 +300,7 @@ export const AIActionCard: React.FC<{ action: AIAction; index?: number; stacked?
             >
               <X className="w-3.5 h-3.5" />
             </button>
-            <GlassButton size="sm" variant="primary" onClick={handleApprove} className="ml-1">
+            <GlassButton size="sm" variant="primary" onClick={handleApprove} disabled={!!allergy} className="ml-1">
               <Check className="w-3.5 h-3.5" /> Approve
             </GlassButton>
           </div>

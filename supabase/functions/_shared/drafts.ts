@@ -3,9 +3,10 @@
  * (a patient summary), what must come out (drafts in a fixed JSON shape), and
  * the check every draft passes before it reaches the database.
  *
- * No imports on purpose, like system-prompt.ts: the Edge Function (Deno) uses
- * it, and tests load it from Node.
+ * Imports only drugSafety.ts, which imports nothing: the Edge Function (Deno)
+ * uses this, and tests load it from Node.
  */
+import { allergyConflict } from './drugSafety.ts';
 
 /** Patient kinds only; stock drafts come from inventory, not from a patient. */
 export const PATIENT_KINDS = [
@@ -73,9 +74,10 @@ const clamp = (v: unknown, lo: number, hi: number) =>
 /**
  * Keeps only drafts that are well-formed and of a patient kind. The database
  * enforces kinds and lengths too; this drops a bad item instead of failing the
- * whole batch on it.
+ * whole batch on it. A medication draft that names something the patient is
+ * allergic to is dropped too: the prompt says not to, and this makes sure.
  */
-export function validDrafts(output: unknown): Draft[] {
+export function validDrafts(output: unknown, allergies: string[] = []): Draft[] {
   const items = (output as { drafts?: unknown })?.drafts;
   if (!Array.isArray(items)) return [];
   return items.flatMap(raw => {
@@ -84,6 +86,7 @@ export function validDrafts(output: unknown): Draft[] {
     const label = clip(d.label, 200);
     const detail = clip(d.detail, 2000);
     if (!label || !detail) return [];
+    if (d.kind === 'medication' && allergyConflict(`${label} ${detail}`, allergies)) return [];
     return [{
       kind: d.kind as PatientKind,
       label,

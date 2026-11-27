@@ -18,7 +18,7 @@ interface FilterTabsProps {
 
 /**
  * The standard segmented filter row used on every list page, so status filters
- * look and behave identically across Billing, Pharmacy, Laboratory and Reports.
+ * look and behave identically across Billing, Pharmacy and Laboratory.
  */
 export const FilterTabs: React.FC<FilterTabsProps> = ({ tabs, value, onChange, label, className }) => (
   <div role="tablist" aria-label={label} className={cn('flex flex-wrap gap-2', className)}>

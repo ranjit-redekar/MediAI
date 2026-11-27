@@ -44,6 +44,10 @@ jobs:
       - name: Type check
         run: npx tsc -b
 
+      # Allergy, pregnancy, role and booking rules: a failure here stops the deploy.
+      - name: Safety checks
+        run: node tests/safety.check.mjs
+
       - name: Build
         run: npm run build
 

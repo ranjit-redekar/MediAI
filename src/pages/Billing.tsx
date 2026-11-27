@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Download, CreditCard, DollarSign, Printer, Receipt, FileWarning, Eye } from 'lucide-react';
+import { CreditCard, DollarSign, Receipt, FileWarning, Eye } from 'lucide-react';
 import { GlassCard } from '../components/ui/GlassCard';
 import { GlassBadge } from '../components/ui/GlassBadge';
 import { GlassButton } from '../components/ui/GlassButton';
@@ -10,8 +10,10 @@ import { FilterTabs } from '../components/ui/FilterTabs';
 import { EmptyState } from '../components/ui/EmptyState';
 import { SortableHeader, TableHeader, useSort } from '../components/ui/DataTable';
 import { MiniStat } from '../components/ui/StatCard';
+import { useNavigate } from 'react-router-dom';
+import { useBilling } from '../context/BillingContext';
+import { useAIActions } from '../context/AIActionsContext';
 import { useToast } from '../context/ToastContext';
-import { db } from '../data';
 import type { Bill } from '../types';
 
 const statusVariant = (status: string) => {
@@ -27,19 +29,34 @@ export const Billing: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [selected, setSelected] = useState<Bill | null>(null);
-  const { toast } = useToast();
   const { sortKey, direction, onSort, sortRows } = useSort<Bill>('date', 'desc');
+  const { bills, updateBill } = useBilling();
+  const { pending } = useAIActions();
+  const { toast } = useToast();
+  const navigate = useNavigate();
+  // Reminders this role can approve; the banner points at them instead of a filter.
+  const reminders = pending.filter(a => a.reminder).length;
+
+  const recordPayment = (bill: Bill) => {
+    updateBill(bill.id, { status: 'Paid', paymentMethod: 'Paid at desk' });
+    setSelected(null);
+    toast('Payment recorded', {
+      description: `${bill.id} · $${bill.total.toFixed(2)} from ${bill.patientName}`,
+      variant: 'success',
+      action: { label: 'Undo', onClick: () => updateBill(bill.id, { status: bill.status, paymentMethod: bill.paymentMethod }) },
+    });
+  };
 
   const statusTabs = useMemo(() => [
-    { label: 'All invoices', value: 'all', count: db.bills.length },
-    { label: 'Paid', value: 'Paid', count: db.bills.filter(b => b.status === 'Paid').length },
-    { label: 'Pending', value: 'Pending', count: db.bills.filter(b => b.status === 'Pending').length },
-    { label: 'Overdue', value: 'Overdue', count: db.bills.filter(b => b.status === 'Overdue').length },
-  ], []);
+    { label: 'All invoices', value: 'all', count: bills.length },
+    { label: 'Paid', value: 'Paid', count: bills.filter(b => b.status === 'Paid').length },
+    { label: 'Pending', value: 'Pending', count: bills.filter(b => b.status === 'Pending').length },
+    { label: 'Overdue', value: 'Overdue', count: bills.filter(b => b.status === 'Overdue').length },
+  ], [bills]);
 
   const query = searchTerm.trim().toLowerCase();
   const filteredBills = useMemo(() => {
-    const rows = db.bills.filter(bill => {
+    const rows = bills.filter(bill => {
       const matchesSearch =
         !query ||
         bill.patientName.toLowerCase().includes(query) ||
@@ -54,13 +71,13 @@ export const Billing: React.FC = () => {
       total: b => b.total,
       status: b => b.status,
     });
-  }, [query, statusFilter, sortRows]);
+  }, [bills, query, statusFilter, sortRows]);
 
-  const totalRevenue = db.bills.filter(b => b.status === 'Paid').reduce((sum, b) => sum + b.total, 0);
-  const pendingAmount = db.bills
+  const totalRevenue = bills.filter(b => b.status === 'Paid').reduce((sum, b) => sum + b.total, 0);
+  const pendingAmount = bills
     .filter(b => b.status === 'Pending' || b.status === 'Overdue')
     .reduce((sum, b) => sum + b.total, 0);
-  const overdueCount = db.bills.filter(b => b.status === 'Overdue').length;
+  const overdueCount = bills.filter(b => b.status === 'Overdue').length;
 
   const isFiltered = query !== '' || statusFilter !== 'all';
   const resetFilters = () => { setSearchTerm(''); setStatusFilter('all'); };
@@ -70,31 +87,6 @@ export const Billing: React.FC = () => {
       <PageHeader
         title="Billing"
         subtitle="Track invoices, payments, and outstanding balances"
-        actions={
-          <>
-            <GlassButton
-              variant="ghost"
-              onClick={() =>
-                toast('Batch print queued', {
-                  description: `${filteredBills.length} invoice${filteredBills.length === 1 ? '' : 's'} sent to the printer queue.`,
-                  variant: 'info',
-                })
-              }
-            >
-              <Printer className="w-4 h-4" /> Print batch
-            </GlassButton>
-            <GlassButton
-              variant="primary"
-              onClick={() =>
-                toast('Invoice draft created', {
-                  description: 'A blank invoice is ready. Connect billing to issue it for real.',
-                })
-              }
-            >
-              <Receipt className="w-4 h-4" /> New invoice
-            </GlassButton>
-          </>
-        }
       />
 
       {overdueCount > 0 && (
@@ -105,19 +97,27 @@ export const Billing: React.FC = () => {
               {overdueCount} invoice{overdueCount === 1 ? ' is' : 's are'} overdue
             </p>
             <p className="text-xs text-app-muted mt-0.5">
-              Chase these first — they account for the largest share of your outstanding balance.
+              {reminders > 0
+                ? `${reminders} reminder email${reminders === 1 ? ' is' : 's are'} written and waiting for your approval.`
+                : 'Chase these first — they account for the largest share of your outstanding balance.'}
             </p>
           </div>
-          <GlassButton variant="ghost" size="sm" onClick={() => setStatusFilter('Overdue')}>
-            Review
-          </GlassButton>
+          {reminders > 0 ? (
+            <GlassButton variant="primary" size="sm" onClick={() => navigate('/approvals')}>
+              Review {reminders} reminder{reminders === 1 ? '' : 's'}
+            </GlassButton>
+          ) : (
+            <GlassButton variant="ghost" size="sm" onClick={() => setStatusFilter('Overdue')}>
+              Review
+            </GlassButton>
+          )}
         </div>
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
         <MiniStat icon={DollarSign} label="Collected" value={totalRevenue} prefix="$" tint="text-emerald-400" ring="bg-emerald-500/15" index={0} />
         <MiniStat icon={CreditCard} label="Outstanding" value={pendingAmount} prefix="$" tint="text-amber-400" ring="bg-amber-500/15" index={1} />
-        <MiniStat icon={Receipt} label="Total Invoices" value={db.bills.length} tint="text-primary-light" ring="bg-primary/15" index={2} />
+        <MiniStat icon={Receipt} label="Total Invoices" value={bills.length} tint="text-primary-light" ring="bg-primary/15" index={2} />
       </div>
 
       <GlassCard padding="sm" hover={false}>
@@ -197,7 +197,7 @@ export const Billing: React.FC = () => {
               </table>
             </div>
             <div className="px-6 py-3 border-t border-[var(--border)] text-xs text-app-subtle">
-              Showing {filteredBills.length} of {db.bills.length} invoices
+              Showing {filteredBills.length} of {bills.length} invoices
             </div>
           </>
         )}
@@ -212,17 +212,11 @@ export const Billing: React.FC = () => {
         footer={
           <>
             <GlassButton variant="ghost" onClick={() => setSelected(null)}>Close</GlassButton>
-            <GlassButton
-              variant="primary"
-              onClick={() => {
-                toast('Invoice downloaded', {
-                  description: `${selected?.id}.pdf saved to your downloads (demo).`,
-                });
-                setSelected(null);
-              }}
-            >
-              <Download className="w-4 h-4" /> Download PDF
-            </GlassButton>
+            {selected && selected.status !== 'Paid' && (
+              <GlassButton variant="primary" onClick={() => recordPayment(selected)}>
+                <DollarSign className="w-4 h-4" /> Record payment
+              </GlassButton>
+            )}
           </>
         }
       >

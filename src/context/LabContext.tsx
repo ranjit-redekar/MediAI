@@ -25,6 +25,10 @@ interface LabContextValue {
   enterResults: (id: string, values: Record<string, number>) => void;
   /** The critical value was read back to the ordering clinician. */
   markCalled: (id: string, by: string) => void;
+  /** A clinician signed the result off: the patient sees it, with this note. */
+  release: (id: string, note: string, by: string) => void;
+  /** Undo of a release: back to awaiting review. */
+  withhold: (id: string) => void;
 }
 
 const LabContext = createContext<LabContextValue | undefined>(undefined);
@@ -67,7 +71,7 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     patch(id, t => {
       const def = testDefinition(t.testName);
       if (!def) return t;
-      return { ...t, status: 'Completed', completedDate: t.collectOn ?? t.orderedDate, results: resultsFor(def, values) };
+      return { ...t, status: 'Completed', completedDate: t.collectOn ?? t.orderedDate, results: resultsFor(def, values), awaitingReview: true };
     });
   }, [patch]);
 
@@ -75,8 +79,16 @@ export const LabProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     patch(id, t => ({ ...t, criticalCalledAt: clockNow().getTime(), criticalCalledBy: by }));
   }, [patch]);
 
-  const value = useMemo(() => ({ tests, addOrder, cancelOrder, collect, enterResults, markCalled }),
-    [tests, addOrder, cancelOrder, collect, enterResults, markCalled]);
+  const release = useCallback((id: string, note: string, by: string) => {
+    patch(id, t => ({ ...t, awaitingReview: false, patientNote: note, reviewedBy: by }));
+  }, [patch]);
+
+  const withhold = useCallback((id: string) => {
+    patch(id, t => ({ ...t, awaitingReview: true, patientNote: undefined, reviewedBy: undefined }));
+  }, [patch]);
+
+  const value = useMemo(() => ({ tests, addOrder, cancelOrder, collect, enterResults, markCalled, release, withhold }),
+    [tests, addOrder, cancelOrder, collect, enterResults, markCalled, release, withhold]);
   return <LabContext.Provider value={value}>{children}</LabContext.Provider>;
 };
 

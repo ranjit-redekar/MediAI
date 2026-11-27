@@ -9,9 +9,8 @@ surfaces risk before it becomes an incident.
 ## ⚠️ About this repository
 
 **This is a UI-only preview build.** Every screen runs on local mock data from `src/data` — there is
-no backend, no database, and no authentication behind it yet. Actions such as creating an invoice,
-downloading a report, or resolving an AI task update local state and show a confirmation, but they
-do not persist. Refreshing the browser resets everything.
+no backend, no database, and no authentication behind it yet. Actions such as booking a visit or
+approving an AI draft update local state, but they do not persist. Refreshing the browser resets everything.
 
 The backend integration is a separate phase that begins once this UI is signed off.
 
@@ -50,8 +49,8 @@ Everything else in the product falls out of that one decision:
    The approval queue counts the manual minutes each one removes, because that — not how much the
    system can tell you — is the measure of whether it works.
 2. **One queue, not an inbox *and* a to-do list.** An alert you cannot act on is not worth a
-   notification, so the notification *is* the action. The task inbox and the action queue are the
-   same surface, reachable from the dashboard, the header, the Copilot, or AI Insights.
+   notification, so the notification *is* the action. The Approvals page is the only queue:
+   the dashboard shows a slice of it and the header bell opens it.
 3. **Clinical judgment stays human.** Medication and monitoring changes are flagged
    `Clinician sign-off`, deliberately excluded from bulk approval, and signable only by a doctor
    (medication) or a doctor or assistant doctor (monitoring) — never by an administrator, nurse,
@@ -69,7 +68,7 @@ Everything else in the product falls out of that one decision:
 Screens are built to answer one question first, then get out of the way. Three rules:
 
 1. **Action before ambience.** The dashboard opens with what needs approving, not with charts.
-   Analytics sit below the actionable list on AI Insights for the same reason.
+   Nothing shows a chart or a number it can't back with real data.
 2. **One decision per screen.** Login asks who you are — everything else on that page is a
    consequence of that choice, shown live rather than described.
 3. **Collapsed rows carry three signals, not nine.** An AI insight row shows urgency, patient, and
@@ -107,8 +106,8 @@ Three details worth calling out:
   clinical picture but cannot sign medication orders — those drafts route to the attending instead.
 - **Drafts belonging to another role stay visible but locked** ("Not your queue"), so nobody is left
   wondering where an action went.
-- **Patients get a different shell entirely.** `PortalLayout` has no sidebar, no command palette, no
-  copilot — just their next visit, results, prescriptions, and bills. An admin
+- **Patients get a different shell entirely.** `PortalLayout` has no sidebar, no command palette —
+  just their next visit, results, prescriptions, and bills. An admin
   console with most items hidden still reads like an admin console.
 
 Switch roles from the account menu without signing out, which makes the differences easy to demo.
@@ -120,7 +119,7 @@ Switch roles from the account menu without signing out, which makes the differen
 - **Command palette** — fuzzy search across patients, doctors, modules, and quick actions, with
   full arrow-key navigation and `↵` to open.
 - **Dashboards that open on work** — the approval queue first, then the day's list for roles that
-  run a clinic; revenue only for finance-facing roles. No KPI tiles to scroll past.
+  run a clinic. No KPI tiles to scroll past.
 - **Today** — every in-person patient in the building, from arrival through consultation to the
   medical store, built from the same appointment book as every other screen. All mock dates are
   anchored to the current date at load, so the demo never drifts into the past.
@@ -128,24 +127,38 @@ Switch roles from the account menu without signing out, which makes the differen
   and the AI drafts for that patient, approvable in place. Patients are archived, never deleted.
 - **Appointments** — calendar and agenda views, rich filtering, and full booking/edit flows.
 - **Billing** — sortable invoice ledger, an overdue-first alert banner, and a detailed invoice modal
-  with line items and totals.
+  with line items, totals and "Record payment". Every finished visit drafts its invoice
+  (consultation fees and dispensed medicines at the prices on file, 8% tax), and each overdue
+  invoice drafts a reminder email that opens in your mail app to send — approved one at a time.
 - **Pharmacy** — a 200-line formulary in a sortable, paged table that opens on the items needing
   action (expired, out, below each item's own reorder level). Status is derived from stock and
   expiry, never stored; add items and receive deliveries in place; quarantine and reorder drafts
   are approvable from the row or the queue.
 - **Laboratory** — order queue with expandable results and critical-value flagging.
-- **Approval queue** — every AI-drafted action in one place, grouped by patient, with batch approve,
-  inline editing, per-action reasoning, and undo on everything.
-- **AI Insights** — severity filters, confidence scoring, and the drafted actions attached to every
-  insight.
-- **Copilot that acts** — answers end in buttons that do the work: approve the safe queue, chase
-  unpaid invoices, draft supplier reorders.
+- **Approvals** — every AI-drafted action in one place, grouped by patient with what the AI
+  noticed shown above, batch approve for non-clinical work, inline editing, per-action reasoning,
+  and undo for whoever decided, within 10 minutes.
+- **Work drafted from what already happened** — a finished consultation drafts its visit record
+  (diagnosis, notes, prescription) for the doctor to sign; a follow-up date with nothing booked
+  drafts the booking; a no-show drafts a rebooking with a call script; a new lab result drafts its
+  release to the patient with a plain-language note (results stay hidden from the portal until a
+  clinician signs), plus a follow-up booking when something is out of range. Removing a doctor
+  drafts their upcoming bookings over to another doctor in the same specialty, at the same time when
+  one is free. New bookings opened from a patient, doctor or calendar day start filled in. No two
+  drafts offer the same slot.
+- **Team** — who can sign in and who has been invited. Invitees create their account at `/join`;
+  an administrator can remove someone's access, which takes effect immediately.
+- **Drug safety** — one allergy matcher (by drug and by class, however the allergy is written) runs
+  at prescribing, in visit records, at the medical store, on AI medication drafts, and in the drafting
+  function, which drops allergic drafts. Drugs to avoid in pregnancy are skipped in suggestions and
+  need a second pick to prescribe. Consultations need a diagnosis, and only a doctor signs a
+  prescription for the store.
 - **Light and dark themes** — light by default, both checked against WCAG AA text contrast.
 - **Login that previews the app** — every role has its own username and password. Picking one fills
   the credentials and renders a live miniature of that person's workspace — their real sidebar and
   their real approval queue, built from the same data the app runs on. Arrow keys walk the roles.
-- **Patient portal** — a separate, minimal shell: next visit with join/reschedule, lab results with
-  plain-language flags, prescriptions, bills with pay/receipt, and a message-your-care-team action.
+- **Patient portal** — a separate, minimal shell: next visit, lab results with plain-language
+  flags, prescriptions and bills. Changes go through the clinic by phone until messaging exists.
 
 ## Design System
 
@@ -167,7 +180,7 @@ Shared primitives live in `src/components/ui`:
 | `Skeleton`, `RouteFallback` | Loading placeholders for code-split routes |
 | `StatCard`, `MiniStat`, `Sparkline` | Animated metric tiles |
 | `AIActionCard` | One drafted action — approve, edit, dismiss, or read the reasoning |
-| `AIActionQueue`, `AIWorkSummary` | Dashboard and page-level views of the approval queue |
+| `AIActionQueue` | Dashboard slice of the approval queue (the full view is `pages/Approvals`) |
 | `RoleGuard` | Blocks routes outside a role, with an explanation rather than a blank page |
 | `PortalLayout` | The patient-facing shell — no admin chrome |
 
@@ -266,11 +279,12 @@ The same build runs in two modes, chosen by environment variables:
 | --- | --- | --- |
 | Trigger | `VITE_SUPABASE_*` unset | `VITE_SUPABASE_URL` + `VITE_SUPABASE_PUBLISHABLE_KEY` set |
 | Sign-in | Role picker, demo credentials | Supabase Auth (email + password) |
-| Hospital, plan, invites | This browser's `localStorage` | Postgres, isolated per hospital by row-level security |
+| Hospital, invites | This browser's `localStorage` | Postgres, isolated per hospital by row-level security |
 | Joining a hospital | Pick a role | Invited staff create an account at `/join`; a confirmed email claims the invite (`accept_invites()`) |
 | AI drafts | Built from mock insights | `draft-actions` Edge Function (Claude Opus 5.5) → `ai_actions` table |
-| Approvals | In memory | `decide_action()` — the database checks the signer's role (medication: doctors only) and appends to `ai_action_log` |
-| Clinical data | Mock | Still mock — migrated module by module. Until then the patient summary for drafting is sent by the browser |
+| Approvals | In memory | `decide_action()` — the database checks the signer's role (medication: doctors only), decides only pending drafts, lets only the decider undo within 10 minutes, and appends to `ai_action_log` |
+| Removing access | — | `remove_member()` — admins only, never themselves |
+| Clinical data | Mock | Still mock, with a notice on every screen saying so — migrated module by module. Until then the patient summary for drafting is sent by the browser |
 
 Run production mode locally (needs Docker):
 
@@ -297,8 +311,8 @@ node supabase/tests/draft-actions.check.mjs
 In a hosted project: `npx supabase secrets set ANTHROPIC_API_KEY=...` then
 `npx supabase functions deploy draft-actions`.
 
-`node tests/safety.check.mjs` covers the UI-side rules (sign-off, stock, allergies, dates, booking)
-without any backend.
+`node tests/safety.check.mjs` covers the UI-side rules (sign-off, stock, allergies, pregnancy, dates,
+booking) without any backend, and runs in CI before every deploy.
 
 Secrets (Supabase secret key, Stripe, Claude) never go in the frontend or this repo — they live in
 Supabase project secrets and are read by Edge Functions only.
@@ -306,9 +320,9 @@ Supabase project secrets and are read by Edge Functions only.
 ## Mock Data & Wiring Up a Backend
 
 - `src/data/index.ts` aggregates every mock table (`patients`, `doctors`, `appointments`, `bills`,
-  `medicines`, `labTests`, AI insights, chart series) into a single `db` object.
+  `medicines`, `labTests`, AI insights) into a single `db` object.
 - Feature pages read `db` once and hold mutations in React context (`PatientsContext`,
-  `DoctorsContext`, `AppointmentsContext`, `StaffContext`, `TasksContext`).
+  `DoctorsContext`, `AppointmentsContext`, `JourneyContext`, `LabContext`, `PharmacyContext`).
 - To connect a real service layer, replace the `db` imports inside those context providers with API
   calls or React Query hooks. Page components consume the contexts, not the mock data directly, so
   they should need few or no changes.

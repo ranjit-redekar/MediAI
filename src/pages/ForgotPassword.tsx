@@ -5,6 +5,7 @@ import { GlassButton } from '../components/ui/GlassButton';
 import { GlassInput } from '../components/ui/GlassInput';
 import { useNavigate } from 'react-router-dom';
 import { useTheme } from '../context/ThemeContext';
+import { supabase } from '../lib/supabase';
 
 export const ForgotPassword: React.FC = () => {
   const navigate = useNavigate();
@@ -12,14 +13,19 @@ export const ForgotPassword: React.FC = () => {
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  // The emailed link signs the person in and opens the password tab in Settings.
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!supabase) return;
     setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
-      setSuccess(true);
-    }, 1000);
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: `${window.location.origin}${import.meta.env.BASE_URL}settings?tab=security`,
+    });
+    setLoading(false);
+    setError(error?.message ?? null);
+    if (!error) setSuccess(true);
   };
 
   return (
@@ -53,7 +59,11 @@ export const ForgotPassword: React.FC = () => {
             </div>
           </div>
 
-          {!success ? (
+          {!supabase ? (
+            <p className="text-app-muted text-sm text-center py-4">
+              This is the demo. Demo accounts use the passwords shown on the sign-in page, so there is nothing to reset.
+            </p>
+          ) : !success ? (
             <>
               <h2 className="text-xl font-semibold text-white mb-2 text-center">Reset Password</h2>
               <p className="text-white/50 text-sm mb-6 text-center">
@@ -69,8 +79,9 @@ export const ForgotPassword: React.FC = () => {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
+                  error={error ?? undefined}
                 />
-                
+
                 <GlassButton variant="primary" className="w-full" disabled={loading}>
                   {loading ? 'Sending link...' : 'Send Reset Link'}
                 </GlassButton>
@@ -83,7 +94,7 @@ export const ForgotPassword: React.FC = () => {
               </div>
               <h2 className="text-xl font-semibold text-white mb-2">Check your email</h2>
               <p className="text-white/50 text-sm mb-6 leading-relaxed">
-                We have sent reset instructions to <br />
+                If an account uses this email, a reset link is on its way to <br />
                 <strong className="text-white font-medium">{email}</strong>
               </p>
               <GlassButton 

@@ -28,6 +28,7 @@ export const MedicalRecordFormPage: React.FC = () => {
 
   return (
     <FormPageLayout
+      missing={!patient}
       title="Add Medical Record"
       subtitle={patient?.name}
       backLabel="Back to Patient"
@@ -35,6 +36,7 @@ export const MedicalRecordFormPage: React.FC = () => {
       icon={<FileText className="w-5 h-5 text-white" />}
     >
       <MedicalRecordForm
+        allergies={patient?.allergies}
         onSubmit={handleSubmit}
         onCancel={() => navigate(`/patients/${id}`)}
       />

@@ -9,6 +9,8 @@ interface DoctorsContextValue {
   addDoctor: (data: Partial<Doctor>) => Doctor;
   updateDoctor: (id: string, data: Partial<Doctor>) => void;
   removeDoctor: (id: string) => void;
+  /** Doctors removed this session: their bookings still name them, and reassignment needs their specialty. */
+  former: Doctor[];
 }
 
 const DoctorsContext = createContext<DoctorsContextValue | undefined>(undefined);
@@ -23,6 +25,7 @@ const defaultSchedule = [
 
 export const DoctorsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [doctors, setDoctors] = useState<Doctor[]>(seed);
+  const [former, setFormer] = useState<Doctor[]>([]);
 
   const getDoctor = useCallback((id: string) => doctors.find(d => d.id === id), [doctors]);
 
@@ -49,12 +52,14 @@ export const DoctorsProvider: React.FC<{ children: React.ReactNode }> = ({ child
   }, []);
 
   const removeDoctor = useCallback((id: string) => {
+    const gone = doctors.find(d => d.id === id);
+    if (gone) setFormer(prev => [...prev, gone]);
     setDoctors(prev => prev.filter(d => d.id !== id));
-  }, []);
+  }, [doctors]);
 
   const value = useMemo<DoctorsContextValue>(
-    () => ({ doctors, getDoctor, addDoctor, updateDoctor, removeDoctor }),
-    [doctors, getDoctor, addDoctor, updateDoctor, removeDoctor]
+    () => ({ doctors, getDoctor, addDoctor, updateDoctor, removeDoctor, former }),
+    [doctors, getDoctor, addDoctor, updateDoctor, removeDoctor, former]
   );
 
   return <DoctorsContext.Provider value={value}>{children}</DoctorsContext.Provider>;

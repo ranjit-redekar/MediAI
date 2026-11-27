@@ -2,15 +2,18 @@ import React, { useState, useEffect } from 'react';
 import { GlassInput } from '../ui/GlassInput';
 import { GlassSelect } from '../ui/GlassSelect';
 import { GlassButton } from '../ui/GlassButton';
-import { db } from '../../data';
 import { nextFreeSlot } from '../../data/slots';
 import { useAppointments } from '../../context/AppointmentsContext';
 import { fromDateKey } from '../../utils/date';
 import type { Appointment } from '../../types';
+import { usePatients } from '../../context/PatientsContext';
+import { useDoctors } from '../../context/DoctorsContext';
 
 interface AppointmentFormProps {
   appointment?: Appointment;
   onSubmit: (appointment: Partial<Appointment>) => void;
+  /** A new booking opened from a patient, doctor or calendar day starts filled in. */
+  prefill?: { patientId?: string; doctorId?: string; date?: string };
   onCancel: () => void;
 }
 
@@ -30,23 +33,28 @@ const types = [
 export const AppointmentForm: React.FC<AppointmentFormProps> = ({
   appointment,
   onSubmit,
-  onCancel
+  onCancel,
+  prefill,
 }) => {
+  const { patients } = usePatients();
+  const { doctors } = useDoctors();
+  const prePatient = patients.find(p => p.id === prefill?.patientId);
+  const preDoctor = doctors.find(d => d.id === prefill?.doctorId);
   const [formData, setFormData] = useState<Partial<Appointment>>({
-    patientId: '',
-    patientName: '',
-    doctorId: '',
-    doctorName: '',
-    specialty: '',
-    date: '',
+    patientId: prePatient?.id ?? '',
+    patientName: prePatient?.name ?? '',
+    doctorId: preDoctor?.id ?? '',
+    doctorName: preDoctor?.name ?? '',
+    specialty: preDoctor?.specialty ?? '',
+    date: prefill?.date ?? '',
     time: '',
     status: 'Scheduled',
     type: 'In-Person',
     notes: '',
   });
 
-  const [selectedPatient, setSelectedPatient] = useState('');
-  const [selectedDoctor, setSelectedDoctor] = useState('');
+  const [selectedPatient, setSelectedPatient] = useState(prePatient?.id ?? '');
+  const [selectedDoctor, setSelectedDoctor] = useState(preDoctor?.id ?? '');
 
   useEffect(() => {
     if (appointment) {
@@ -58,7 +66,7 @@ export const AppointmentForm: React.FC<AppointmentFormProps> = ({
 
   const handlePatientChange = (patientId: string) => {
     setSelectedPatient(patientId);
-    const patient = db.patients.find(p => p.id === patientId);
+    const patient = patients.find(p => p.id === patientId);
     if (patient) {
       setFormData(prev => ({
         ...prev,
@@ -70,7 +78,7 @@ export const AppointmentForm: React.FC<AppointmentFormProps> = ({
 
   const handleDoctorChange = (doctorId: string) => {
     setSelectedDoctor(doctorId);
-    const doctor = db.doctors.find(d => d.id === doctorId);
+    const doctor = doctors.find(d => d.id === doctorId);
     if (doctor) {
       setFormData(prev => ({
         ...prev,
@@ -83,7 +91,7 @@ export const AppointmentForm: React.FC<AppointmentFormProps> = ({
 
   // Pre-fill the booking: once a doctor is picked, their next free slot is one click.
   const { appointments } = useAppointments();
-  const doctor = db.doctors.find(d => d.id === selectedDoctor);
+  const doctor = doctors.find(d => d.id === selectedDoctor);
   const suggestion = !appointment && doctor ? nextFreeSlot(doctor, appointments) : null;
   const suggestionTaken = suggestion && formData.date === suggestion.date && formData.time === suggestion.time;
 
@@ -96,8 +104,8 @@ export const AppointmentForm: React.FC<AppointmentFormProps> = ({
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
-  const patientOptions = db.patients.map(p => ({ value: p.id, label: `${p.name} (${p.id})` }));
-  const doctorOptions = db.doctors.map(d => ({ value: d.id, label: `${d.name} - ${d.specialty}` }));
+  const patientOptions = patients.map(p => ({ value: p.id, label: `${p.name} (${p.id})` }));
+  const doctorOptions = doctors.map(d => ({ value: d.id, label: `${d.name} - ${d.specialty}` }));
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">

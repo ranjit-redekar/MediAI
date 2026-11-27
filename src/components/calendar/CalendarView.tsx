@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import React, { useState, useMemo } from 'react';
 import {
   ChevronLeft, ChevronRight, Clock, Video, Phone, UserRound,
@@ -6,9 +7,10 @@ import {
 } from 'lucide-react';
 import { GlassCard } from '../ui/GlassCard';
 import { GlassBadge } from '../ui/GlassBadge';
-import { db } from '../../data';
 import type { Appointment } from '../../types';
 import { toDateKey, todayKey } from '../../utils/date';
+import { APPOINTMENT_STATUS } from '../../utils/status';
+import { usePatients } from '../../context/PatientsContext';
 
 interface CalendarViewProps {
   appointments: Appointment[];
@@ -17,13 +19,6 @@ interface CalendarViewProps {
 }
 
 const daysOfWeek = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-
-const STATUS_CONFIG = {
-  Scheduled:  { color: 'bg-indigo-500',  text: 'text-indigo-300',  border: 'border-indigo-500/40',  bg: 'bg-indigo-500/15',  dot: 'bg-indigo-400',  badge: 'primary'  as const },
-  Completed:  { color: 'bg-emerald-500', text: 'text-emerald-300', border: 'border-emerald-500/40', bg: 'bg-emerald-500/15', dot: 'bg-emerald-400', badge: 'success'  as const },
-  Cancelled:  { color: 'bg-red-500',     text: 'text-red-300',     border: 'border-red-500/40',     bg: 'bg-red-500/15',     dot: 'bg-red-400',     badge: 'danger'   as const },
-  'No-Show':  { color: 'bg-amber-500',   text: 'text-amber-300',   border: 'border-amber-500/40',   bg: 'bg-amber-500/15',   dot: 'bg-amber-400',   badge: 'warning'  as const },
-};
 
 const TYPE_ICON = {
   'In-Person': <UserRound className="w-3 h-3" />,
@@ -42,6 +37,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   onSelectAppointment,
   onDateSelect,
 }) => {
+  const { patients } = usePatients();
   // Open on today, with today selected, so the side panel shows the day's list
   // instead of an empty "click a date" prompt.
   const [currentDate, setCurrentDate] = useState(() => new Date());
@@ -207,7 +203,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                     {/* Appointment pills */}
                     <div className="space-y-1">
                       {apts.slice(0, 2).map((apt, i) => {
-                        const sc = STATUS_CONFIG[apt.status];
+                        const sc = APPOINTMENT_STATUS[apt.status];
                         return (
                           <div
                             key={i}
@@ -247,9 +243,9 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
           {/* Legend */}
           <div className="flex flex-wrap items-center gap-4 px-1">
-            {(Object.keys(STATUS_CONFIG) as (keyof typeof STATUS_CONFIG)[]).map(status => (
+            {(Object.keys(APPOINTMENT_STATUS) as (keyof typeof APPOINTMENT_STATUS)[]).map(status => (
               <div key={status} className="flex items-center gap-1.5">
-                <div className={`w-2 h-2 rounded-full ${STATUS_CONFIG[status].dot}`} />
+                <div className={`w-2 h-2 rounded-full ${APPOINTMENT_STATUS[status].dot}`} />
                 <span className="text-xs text-white/40">{status}</span>
               </div>
             ))}
@@ -277,6 +273,9 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   </p>
                   <p className="text-xs text-white/40">{selectedDateApts.length} appointment{selectedDateApts.length !== 1 ? 's' : ''}</p>
                 </div>
+                <Link to={`/appointments/new?date=${selectedDate}`} className="ml-auto text-xs font-semibold text-primary-light hover:underline focus-ring rounded">
+                  Book this day
+                </Link>
               </div>
 
               {selectedDateApts.length === 0 ? (
@@ -289,8 +288,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   {selectedDateApts
                     .sort((a, b) => a.time.localeCompare(b.time))
                     .map(apt => {
-                      const sc = STATUS_CONFIG[apt.status];
-                      const patient = db.patients.find(p => p.id === apt.patientId);
+                      const sc = APPOINTMENT_STATUS[apt.status];
+                      const patient = patients.find(p => p.id === apt.patientId);
                       const isActive = selectedApt?.id === apt.id;
                       return (
                         <div
@@ -382,7 +381,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
             ) : (
               <div className="space-y-2">
                 {upcoming.map(apt => {
-                  const patient = db.patients.find(p => p.id === apt.patientId);
+                  const patient = patients.find(p => p.id === apt.patientId);
                   const aptDate = new Date(apt.date + 'T00:00:00');
                   const isAptToday = apt.date === today;
                   return (

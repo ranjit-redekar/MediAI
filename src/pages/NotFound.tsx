@@ -8,7 +8,7 @@ const suggestions = [
   { label: 'Dashboard', path: '/' },
   { label: 'Patients', path: '/patients' },
   { label: 'Today', path: '/journey' },
-  { label: 'AI Insights', path: '/ai-insights' },
+  { label: 'Approvals', path: '/approvals' },
 ];
 
 export const NotFound: React.FC = () => {

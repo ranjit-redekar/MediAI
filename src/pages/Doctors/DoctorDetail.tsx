@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft, Mail, Phone, Calendar, Clock, Users,
   Award, Globe, Stethoscope, TrendingUp, CheckCircle,
-  BarChart2, Video, UserRound, Activity, Edit,
+  BarChart2, Video, UserRound, Activity, Edit, CalendarPlus,
   ChevronDown, Pill, FileText, ArrowRight
 } from 'lucide-react';
 import {
@@ -14,10 +14,11 @@ import { GlassCard } from '../../components/ui/GlassCard';
 import { GlassButton } from '../../components/ui/GlassButton';
 import { GlassBadge } from '../../components/ui/GlassBadge';
 import { useDoctors } from '../../context/DoctorsContext';
-import { db } from '../../data';
 import { cn } from '../../utils/cn';
-import type { Appointment } from '../../types';
+import type { Appointment, Doctor, Patient } from '../../types';
 import { useAppointments } from '../../context/AppointmentsContext';
+import { APPOINTMENT_STATUS, RISK_TEXT, riskLevel } from '../../utils/status';
+import { usePatients } from '../../context/PatientsContext';
 
 type TabId = 'overview' | 'schedule' | 'appointments' | 'patients';
 
@@ -34,18 +35,12 @@ const STATUS_CONFIG = {
   Offline:   { label: 'Offline',   dot: 'bg-gray-500', text: 'text-gray-400', bg: 'bg-gray-500/20', border: 'border-gray-500/30' },
 };
 
-const APT_STATUS_CONFIG = {
-  Scheduled:  { variant: 'primary'  as const, barColor: '#6366f1' },
-  Completed:  { variant: 'success'  as const, barColor: '#10b981' },
-  Cancelled:  { variant: 'danger'   as const, barColor: '#ef4444' },
-  'No-Show':  { variant: 'warning'  as const, barColor: '#f59e0b' },
-};
-
 export const DoctorDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
   const { getDoctor } = useDoctors();
+  const { patients } = usePatients();
   const doctor = getDoctor(id ?? '');
   const { appointments } = useAppointments();
   const doctorAppointments = appointments.filter(a => a.doctorId === id);
@@ -86,10 +81,14 @@ export const DoctorDetail: React.FC = () => {
 
   // Unique patients
   const uniquePatientIds = [...new Set(doctorAppointments.map(a => a.patientId))];
-  const doctorPatients = uniquePatientIds.map(pid => db.patients.find(p => p.id === pid)).filter(Boolean);
+  const doctorPatients = uniquePatientIds.map(pid => patients.find(p => p.id === pid)).filter(Boolean);
 
   const filteredApts = aptFilter === 'All' ? doctorAppointments : doctorAppointments.filter(a => a.status === aptFilter);
   const sortedApts = [...filteredApts].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
+  // Share of finished visits that went ahead, from the book rather than a stored figure.
+  const finished = completed + cancelled + noShow;
+  const completion = finished ? `${Math.round((completed / finished) * 100)}%` : '—';
 
   const availableDays = doctor.schedule.filter(s => s.isAvailable).length;
 
@@ -129,16 +128,21 @@ export const DoctorDetail: React.FC = () => {
                   <p className="text-lg text-indigo-300">{doctor.specialty}</p>
                   <p className="text-white/50 text-sm">{doctor.qualification} · {doctor.department}</p>
                 </div>
-                <GlassButton variant="ghost" size="sm">
-                  <Edit className="w-4 h-4 mr-1.5" /> Edit Profile
-                </GlassButton>
+                <div className="flex gap-2">
+                  <GlassButton variant="primary" size="sm" onClick={() => navigate(`/appointments/new?doctor=${doctor.id}`)}>
+                    <CalendarPlus className="w-4 h-4" /> Book
+                  </GlassButton>
+                  <GlassButton variant="ghost" size="sm" onClick={() => navigate(`/doctors/${doctor.id}/edit`)}>
+                    <Edit className="w-4 h-4 mr-1.5" /> Edit Profile
+                  </GlassButton>
+                </div>
               </div>
 
               {/* Key metrics row */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-5">
                 <MetricChip icon={<Users className="w-4 h-4 text-indigo-400" />} label="Patients" value={doctor.patientsCount.toLocaleString()} />
                 <MetricChip icon={<TrendingUp className="w-4 h-4 text-emerald-400" />} label="Experience" value={`${doctor.experience} yrs`} />
-                <MetricChip icon={<BarChart2 className="w-4 h-4 text-violet-400" />} label="Completion" value={`${doctor.completionRate ?? 95}%`} />
+                <MetricChip icon={<BarChart2 className="w-4 h-4 text-violet-400" />} label="Completion" value={completion} />
               </div>
             </div>
           </div>
@@ -236,7 +240,7 @@ const MetricChip: React.FC<{ icon: React.ReactNode; label: string; value: string
 
 // ── Overview Tab ───────────────────────────────────────────────────────────────
 const OverviewTab: React.FC<{
-  doctor: NonNullable<ReturnType<typeof db.doctors.find>>;
+  doctor: Doctor;
   completed: number; scheduled: number; cancelled: number; noShow: number;
   monthlyData: { month: string; completed: number; total: number }[];
 }> = ({ doctor, completed, scheduled, cancelled, noShow, monthlyData }) => (
@@ -342,7 +346,6 @@ const OverviewTab: React.FC<{
           <InfoRow label="Qualification" value={doctor.qualification} />
           <InfoRow label="Experience" value={`${doctor.experience} years`} />
           {doctor.consultationFee && <InfoRow label="Consultation Fee" value={`$${doctor.consultationFee}`} />}
-          {doctor.completionRate && <InfoRow label="Completion Rate" value={`${doctor.completionRate}%`} />}
           {doctor.joinedDate && <InfoRow label="Member Since" value={new Date(doctor.joinedDate).getFullYear().toString()} />}
         </div>
       </GlassCard>
@@ -380,6 +383,7 @@ const AppointmentsTab: React.FC<{
   scheduled: number; completed: number; cancelled: number; noShow: number;
 }> = ({ appointments, allAppointments, filter, onFilterChange, scheduled, completed, cancelled, noShow }) => {
   const navigate = useNavigate();
+  const { patients } = usePatients();
   const [openId, setOpenId] = useState<string | null>(null);
 
   return (
@@ -431,7 +435,7 @@ const AppointmentsTab: React.FC<{
           </GlassCard>
         ) : (
           appointments.map((apt, i) => {
-            const patient = db.patients.find(p => p.id === apt.patientId);
+            const patient = patients.find(p => p.id === apt.patientId);
             const record = patient?.medicalHistory?.find(r => r.date === apt.date);
             const isOpen = openId === apt.id;
             const d = new Date(apt.date + 'T00:00:00');
@@ -439,8 +443,7 @@ const AppointmentsTab: React.FC<{
               <GlassCard key={apt.id} hover={false} padding="none" className="reveal overflow-hidden" style={{ animationDelay: `${i * 40}ms` }}>
                 {/* Summary row — click to expand */}
                 <button onClick={() => setOpenId(isOpen ? null : apt.id)} className="w-full text-left flex items-center gap-3 sm:gap-4 p-4 hover:bg-[var(--surface-2)] transition-colors">
-                  <div className={cn('w-1.5 self-stretch rounded-full flex-shrink-0',
-                    apt.status === 'Scheduled' ? 'bg-indigo-500' : apt.status === 'Completed' ? 'bg-emerald-500' : apt.status === 'Cancelled' ? 'bg-red-500' : 'bg-amber-500')} />
+                  <div className={cn('w-1.5 self-stretch rounded-full flex-shrink-0', APPOINTMENT_STATUS[apt.status].stripe)} />
                   {patient?.avatar ? (
                     <img src={patient.avatar} alt={apt.patientName} className="w-11 h-11 rounded-full border border-[var(--border)] object-cover flex-shrink-0" />
                   ) : (
@@ -449,7 +452,7 @@ const AppointmentsTab: React.FC<{
                   <div className="flex-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2 mb-0.5">
                       <span className="font-semibold text-app">{apt.patientName}</span>
-                      <GlassBadge variant={APT_STATUS_CONFIG[apt.status].variant} size="sm">{apt.status}</GlassBadge>
+                      <GlassBadge variant={APPOINTMENT_STATUS[apt.status].badge} size="sm">{apt.status}</GlassBadge>
                       <span className={cn('inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs',
                         apt.type === 'Video' ? 'bg-violet-500/15 text-violet-300' : apt.type === 'Phone' ? 'bg-cyan-500/15 text-cyan-300' : 'bg-indigo-500/15 text-indigo-300')}>
                         {apt.type === 'Video' ? <Video className="w-3 h-3" /> : apt.type === 'Phone' ? <Phone className="w-3 h-3" /> : <UserRound className="w-3 h-3" />}{apt.type}
@@ -541,7 +544,7 @@ const DetailItem: React.FC<{ icon: React.ReactNode; label: string; value: string
 
 // ── Schedule Tab ───────────────────────────────────────────────────────────────
 const ScheduleTab: React.FC<{
-  doctor: NonNullable<ReturnType<typeof db.doctors.find>>;
+  doctor: Doctor;
   availableDays: number;
 }> = ({ doctor, availableDays }) => (
   <div className="space-y-6">
@@ -621,7 +624,7 @@ const ScheduleTab: React.FC<{
 
 // ── Patients Tab ───────────────────────────────────────────────────────────────
 const PatientsTab: React.FC<{
-  patients: (NonNullable<ReturnType<typeof db.patients.find>> | undefined)[];
+  patients: (Patient | undefined)[];
   appointments: Appointment[];
 }> = ({ patients, appointments }) => (
   <div className="space-y-4">
@@ -660,8 +663,7 @@ const PatientsTab: React.FC<{
             {patient.aiRiskScore !== undefined && (
               <div className="text-right flex-shrink-0">
                 <div className={`text-lg font-bold ${
-                  patient.aiRiskScore >= 70 ? 'text-red-400' :
-                  patient.aiRiskScore >= 40 ? 'text-amber-400' : 'text-emerald-400'
+                  RISK_TEXT[riskLevel(patient.aiRiskScore)]
                 }`}>{patient.aiRiskScore}</div>
                 <div className="text-xs text-white/30">AI Risk</div>
               </div>

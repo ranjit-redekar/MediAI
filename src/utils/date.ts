@@ -52,10 +52,3 @@ export function shiftDemoDates<T>(data: T, authoredToday: string, fields: readon
   };
   return walk(data) as T;
 }
-
-/** Short month labels for the last `n` months, oldest first, ending with this month. */
-export function recentMonthLabels(n: number): string[] {
-  const now = new Date();
-  return Array.from({ length: n }, (_, i) =>
-    new Date(now.getFullYear(), now.getMonth() - (n - 1 - i), 1).toLocaleString('en-US', { month: 'short' }));
-}

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Menu, Bell, Search, Moon, Sun, Sparkles, ChevronDown, User, SlidersHorizontal, LogOut, Building2 } from 'lucide-react';
+import { Menu, Bell, Search, Moon, Sun, ChevronDown, SlidersHorizontal, LogOut, Building2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { GlassButton } from '../ui/GlassButton';
 import { useSession } from '../../context/SessionContext';
@@ -9,8 +9,6 @@ import { cn } from '../../utils/cn';
 interface HeaderProps {
   onMenuClick: () => void;
   onOpenCommand: () => void;
-  onOpenTaskInbox: () => void;
-  onOpenCopilot: () => void;
   isDark: boolean;
   onToggleTheme: () => void;
   onLogout?: () => void;
@@ -19,7 +17,7 @@ interface HeaderProps {
 }
 
 export const Header: React.FC<HeaderProps> = ({
-  onMenuClick, onOpenCommand, onOpenTaskInbox, onOpenCopilot,
+  onMenuClick, onOpenCommand,
   isDark, onToggleTheme, onLogout, taskCount = 0,
 }) => {
   const [profileOpen, setProfileOpen] = useState(false);
@@ -104,18 +102,6 @@ export const Header: React.FC<HeaderProps> = ({
         {/* Right Section */}
         <div className="flex items-center gap-1 sm:gap-2">
           <GlassButton
-           
-            variant="ghost"
-            size="sm"
-            onClick={onOpenCopilot}
-            className="text-violet-300 hover:text-violet-200 hover:bg-violet-500/10"
-            title="Open AI Copilot"
-          >
-            <Sparkles className="w-4 h-4" />
-            <span className="hidden sm:inline">Copilot</span>
-          </GlassButton>
-
-          <GlassButton
             variant="ghost"
             size="sm"
             onClick={onToggleTheme}
@@ -131,9 +117,9 @@ export const Header: React.FC<HeaderProps> = ({
             <GlassButton
               variant="ghost"
               size="sm"
-              onClick={onOpenTaskInbox}
+              onClick={() => navigate('/approvals')}
               className="w-9 px-0"
-              aria-label={taskCount > 0 ? `Task inbox, ${taskCount} pending` : 'Task inbox'}
+              aria-label={taskCount > 0 ? `Approvals, ${taskCount} waiting` : 'Approvals'}
             >
               <Bell className="w-4 h-4" />
             </GlassButton>
@@ -174,10 +160,7 @@ export const Header: React.FC<HeaderProps> = ({
                 </div>
 
                 <button role="menuitem" onClick={() => goTo('/settings')} className="w-full flex items-center gap-2.5 text-left text-sm text-app-muted hover:text-app hover:bg-[var(--surface-2)] rounded-lg px-3 py-2 transition-colors focus-ring">
-                  <User className="w-4 h-4" /> Profile
-                </button>
-                <button role="menuitem" onClick={() => goTo('/settings')} className="w-full flex items-center gap-2.5 text-left text-sm text-app-muted hover:text-app hover:bg-[var(--surface-2)] rounded-lg px-3 py-2 transition-colors focus-ring">
-                  <SlidersHorizontal className="w-4 h-4" /> Preferences
+                  <SlidersHorizontal className="w-4 h-4" /> Settings
                 </button>
                 <button role="menuitem" onClick={() => { setProfileOpen(false); onToggleTheme(); }} className="sm:hidden w-full flex items-center gap-2.5 text-left text-sm text-app-muted hover:text-app hover:bg-[var(--surface-2)] rounded-lg px-3 py-2 transition-colors focus-ring">
                   {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}

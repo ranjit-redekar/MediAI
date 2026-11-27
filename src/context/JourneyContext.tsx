@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useMemo, useState } from
 import type { Consultation, PrescribedMedicine, Visit } from '../types/journey';
 import { initialVisits, mergeWithBook } from '../data/journeyMock';
 import { useAppointments } from './AppointmentsContext';
+import { usePatients } from './PatientsContext';
 import { clockNow } from '../data/demoToday';
 
 interface DoctorRef {
@@ -34,8 +35,9 @@ interface JourneyContextValue {
   removePrescriptionItem: (visitId: string, itemId: string) => void;
   sendToPharmacy: (visitId: string) => void;
   dispenseMedicine: (visitId: string, rxId: string) => void;
-  completeVisit: (visitId: string) => void;
-  /** Ends a consultation that needs nothing from the store. */
+  /** The store can't dispense something (an allergy, say): back to the last doctor to change it. */
+  returnToDoctor: (visitId: string) => void;
+  /** Ends the visit and closes its booking. */
   finishVisit: (visitId: string) => void;
   /** Takes a late patient off the board and records the no-show on the booking. */
   markNoShow: (visitId: string) => void;
@@ -54,13 +56,14 @@ const uid = (prefix: string) => `${prefix}-${++seq}`;
 
 export const JourneyProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { appointments, updateAppointment } = useAppointments();
+  const { patients } = usePatients();
   const [stored, setVisits] = useState<Visit[]>(initialVisits);
-  const visits = useMemo(() => mergeWithBook(stored, appointments), [stored, appointments]);
+  const visits = useMemo(() => mergeWithBook(stored, appointments, patients), [stored, appointments, patients]);
 
   // A visit that joined from the book isn't in `stored` yet; it's added on its first step.
   const patch = useCallback((visitId: string, updater: (v: Visit) => Visit) => {
-    setVisits(prev => mergeWithBook(prev, appointments).map(v => (v.id === visitId ? updater(v) : v)));
-  }, [appointments]);
+    setVisits(prev => mergeWithBook(prev, appointments, patients).map(v => (v.id === visitId ? updater(v) : v)));
+  }, [appointments, patients]);
 
   const addWalkIn = useCallback((input: NewVisitInput) => {
     const visit: Visit = {
@@ -70,7 +73,6 @@ export const JourneyProvider: React.FC<{ children: React.ReactNode }> = ({ child
       stage: 'Reception',
       consultations: [],
       prescription: [],
-      pharmacyStatus: 'Awaiting'
     };
     setVisits(prev => [visit, ...prev]);
   }, []);
@@ -133,35 +135,44 @@ export const JourneyProvider: React.FC<{ children: React.ReactNode }> = ({ child
     patch(visitId, v => ({ ...v, prescription: v.prescription.filter(p => p.id !== itemId) }));
   }, [patch]);
 
+  /** The consult is over, so the booking is too — every screen reading the book agrees. */
+  const closeBooking = useCallback((visitId: string) => {
+    if (visitId.startsWith('V-A')) updateAppointment(visitId.slice(2), { status: 'Completed' });
+  }, [updateAppointment]);
+
   const sendToPharmacy = useCallback((visitId: string) => {
     patch(visitId, v => ({
       ...v,
       stage: 'Pharmacy',
-      pharmacyStatus: 'Awaiting',
       consultations: v.consultations.map(c => ({ ...c, completed: true }))
     }));
-  }, [patch]);
+    closeBooking(visitId);
+  }, [patch, closeBooking]);
 
   const dispenseMedicine = useCallback((visitId: string, rxId: string) => {
     patch(visitId, v => {
       const prescription = v.prescription.map(p => (p.id === rxId ? { ...p, dispensed: true } : p));
-      const allDispensed = prescription.length > 0 && prescription.every(p => p.dispensed);
-      return { ...v, prescription, pharmacyStatus: allDispensed ? 'Fulfilled' : 'Dispensing' };
+      return { ...v, prescription };
     });
   }, [patch]);
 
-  const completeVisit = useCallback((visitId: string) => {
-    patch(visitId, v => ({ ...v, stage: 'Completed', pharmacyStatus: 'Fulfilled' }));
+  const returnToDoctor = useCallback((visitId: string) => {
+    patch(visitId, v => ({
+      ...v,
+      stage: 'Consultation',
+      consultations: v.consultations.map((c, i, all) => (i === all.length - 1 ? { ...c, completed: false } : c)),
+    }));
   }, [patch]);
 
+  /** Ends the visit — straight from the consult, or after the store has dispensed. */
   const finishVisit = useCallback((visitId: string) => {
     patch(visitId, v => ({
       ...v,
       stage: 'Completed',
-      pharmacyStatus: 'Fulfilled',
       consultations: v.consultations.map(c => ({ ...c, completed: true })),
     }));
-  }, [patch]);
+    closeBooking(visitId);
+  }, [patch, closeBooking]);
 
   const markNoShow = useCallback((visitId: string) => {
     // Booked visits leave the board through the book (see mergeWithBook);
@@ -181,10 +192,10 @@ export const JourneyProvider: React.FC<{ children: React.ReactNode }> = ({ child
     removePrescriptionItem,
     sendToPharmacy,
     dispenseMedicine,
-    completeVisit,
+    returnToDoctor,
     finishVisit,
     markNoShow,
-  }), [visits, addWalkIn, checkIn, sendToDoctor, updateConsultation, referToDoctor, addPrescriptionItem, removePrescriptionItem, sendToPharmacy, dispenseMedicine, completeVisit, finishVisit, markNoShow]);
+  }), [visits, addWalkIn, checkIn, sendToDoctor, updateConsultation, referToDoctor, addPrescriptionItem, removePrescriptionItem, sendToPharmacy, dispenseMedicine, returnToDoctor, finishVisit, markNoShow]);
 
   return <JourneyContext.Provider value={value}>{children}</JourneyContext.Provider>;
 };

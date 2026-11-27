@@ -1,6 +1,5 @@
-import { patients } from './patients';
-import type { AIInsight, DashboardStats } from '../types';
-import { recentMonthLabels, shiftDemoDates } from '../utils/date';
+import type { AIInsight } from '../types';
+import { shiftDemoDates } from '../utils/date';
 import { CLINICAL_DEMO_TODAY } from './demoToday';
 
 const authoredAiInsights: AIInsight[] = [
@@ -91,32 +90,3 @@ const authoredAiInsights: AIInsight[] = [
 ];
 
 export const aiInsights = shiftDemoDates(authoredAiInsights, CLINICAL_DEMO_TODAY, ['createdAt']);
-
-export const dashboardStats: DashboardStats = {
-  totalPatients: 2847,
-  totalDoctors: 48,
-  todayAppointments: 24,
-  pendingBills: 18,
-  monthlyRevenue: 125840,
-  patientGrowth: 12.5,
-  appointmentGrowth: 8.3,
-  revenueGrowth: 15.2
-};
-
-export const revenueChartData = [
-  { revenue: 98000, appointments: 420 },
-  { revenue: 105000, appointments: 450 },
-  { revenue: 112000, appointments: 480 },
-  { revenue: 108000, appointments: 465 },
-  { revenue: 118000, appointments: 510 },
-  { revenue: 125840, appointments: 542 }
-].map((d, i, all) => ({ month: recentMonthLabels(all.length)[i], ...d }));
-
-/** Age bands counted from the patient list, so the chart and the roster agree. */
-export const patientDemographics = ([
-  ['0-18', 0, 18, '#6366f1'], ['19-35', 19, 35, '#06b6d4'], ['36-50', 36, 50, '#8b5cf6'],
-  ['51-65', 51, 65, '#10b981'], ['65+', 66, 200, '#f59e0b'],
-] as const).map(([name, lo, hi, color]) => ({
-  name, color, value: patients.filter(p => p.age >= lo && p.age <= hi).length,
-}));
-

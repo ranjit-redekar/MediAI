@@ -14,8 +14,8 @@ export interface Member {
 }
 
 interface WorkspaceRow {
-  id: string; name: string; slug: string; facility_type: string; team_size: string;
-  plan_id: string; trial_ends_at: string | null; created_at: string;
+  id: string; name: string; slug: string; facility_type: string;
+  plan_id: string; trial_ends_at: string | null;
 }
 
 export async function loadMember(userId: string, email: string, claimInvites = true): Promise<Member | null> {
@@ -23,7 +23,7 @@ export async function loadMember(userId: string, email: string, claimInvites = t
   // ponytail: first membership only — add a workspace switcher when one person works for two hospitals.
   const { data, error } = await client
     .from('workspace_members')
-    .select('role, full_name, workspace:workspaces(id, name, slug, facility_type, team_size, plan_id, trial_ends_at, created_at)')
+    .select('role, full_name, workspace:workspaces(id, name, slug, facility_type, plan_id, trial_ends_at)')
     .eq('user_id', userId)
     .limit(1)
     .maybeSingle();
@@ -55,13 +55,11 @@ export async function loadMember(userId: string, email: string, claimInvites = t
       name: ws.name,
       slug: ws.slug,
       facilityType: ws.facility_type,
-      teamSize: ws.team_size,
       planId: ws.plan_id,
       trialEndsAt: ws.trial_ends_at,
       adminName: roleId === 'admin' ? fullName : '',
       adminEmail: roleId === 'admin' ? email : '',
       invites: (invites.data ?? []).map(i => ({ email: i.email as string, roleId: i.role as RoleId })),
-      createdAt: ws.created_at,
     },
   };
 }

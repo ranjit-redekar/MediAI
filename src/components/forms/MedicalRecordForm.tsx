@@ -1,18 +1,25 @@
 import React, { useState } from 'react';
 import { GlassButton } from '../ui/GlassButton';
 import type { MedicalRecord } from '../../types';
+import { useDoctors } from '../../context/DoctorsContext';
+import { allergyConflict } from '../../../supabase/functions/_shared/drugSafety.ts';
 
 interface MedicalRecordFormProps {
   onSubmit: (record: Partial<MedicalRecord>) => void;
   onCancel: () => void;
+  /** The patient's recorded allergies, checked against every medication typed in. */
+  allergies?: string[];
 }
 
-export const MedicalRecordForm: React.FC<MedicalRecordFormProps> = ({ onSubmit, onCancel }) => {
+export const MedicalRecordForm: React.FC<MedicalRecordFormProps> = ({ onSubmit, onCancel, allergies }) => {
+  const { doctors } = useDoctors();
   const [formData, setFormData] = useState<Partial<MedicalRecord>>({
     diagnosis: '', symptoms: [], medications: [], doctorId: '', notes: '', visitType: 'Routine',
   });
   const [symptomInput, setSymptomInput] = useState('');
   const [medicationInput, setMedicationInput] = useState('');
+  // A record may document the drug that caused a reaction, so a clash warns and needs a second Add.
+  const [clash, setClash] = useState<{ text: string; allergy: string } | null>(null);
 
   const handleSubmit = (e: React.FormEvent) => { e.preventDefault(); onSubmit(formData); };
 
@@ -23,10 +30,13 @@ export const MedicalRecordForm: React.FC<MedicalRecordFormProps> = ({ onSubmit, 
     }
   };
   const addMedication = () => {
-    if (medicationInput.trim()) {
-      setFormData(prev => ({ ...prev, medications: [...(prev.medications || []), medicationInput.trim()] }));
-      setMedicationInput('');
-    }
+    const text = medicationInput.trim();
+    if (!text) return;
+    const allergy = allergyConflict(text, allergies);
+    if (allergy && clash?.text !== text) { setClash({ text, allergy }); return; }
+    setClash(null);
+    setFormData(prev => ({ ...prev, medications: [...(prev.medications || []), text] }));
+    setMedicationInput('');
   };
 
   const inputCls = "w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 outline-none focus:bg-white/10 focus:border-white/30 text-white placeholder:text-white/40 transition-all";
@@ -48,8 +58,11 @@ export const MedicalRecordForm: React.FC<MedicalRecordFormProps> = ({ onSubmit, 
           </select>
         </div>
         <div>
-          <label className="block text-xs font-medium text-white/60 mb-1.5">Doctor ID *</label>
-          <input value={formData.doctorId} onChange={e => setFormData(p => ({ ...p, doctorId: e.target.value }))} className={inputCls} placeholder="e.g. D001" required />
+          <label htmlFor="record-doctor" className="block text-xs font-medium text-white/60 mb-1.5">Doctor *</label>
+          <select id="record-doctor" value={formData.doctorId} onChange={e => setFormData(p => ({ ...p, doctorId: e.target.value }))} className={inputCls} required>
+            <option value="">Choose the doctor…</option>
+            {doctors.map(d => <option key={d.id} value={d.id}>{d.name} · {d.specialty}</option>)}
+          </select>
         </div>
       </div>
 
@@ -74,10 +87,15 @@ export const MedicalRecordForm: React.FC<MedicalRecordFormProps> = ({ onSubmit, 
       <div>
         <label className="block text-xs font-medium text-white/60 mb-1.5">Medications</label>
         <div className="flex gap-2 mb-2">
-          <input value={medicationInput} onChange={e => setMedicationInput(e.target.value)} onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), addMedication())}
+          <input value={medicationInput} onChange={e => { setMedicationInput(e.target.value); setClash(null); }} onKeyDown={e => e.key === 'Enter' && (e.preventDefault(), addMedication())}
             className={`flex-1 ${inputCls}`} placeholder="Type and press Enter" />
           <button type="button" onClick={addMedication} className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-sm transition-colors">Add</button>
         </div>
+        {clash && (
+          <p role="alert" className="mb-2 px-3 py-2 rounded-lg border border-red-500/30 bg-red-500/10 text-xs font-semibold text-app">
+            The patient has a recorded {clash.allergy} allergy. Press Add again only to record it anyway (for example, to document a reaction).
+          </p>
+        )}
         <div className="flex flex-wrap gap-2">
           {formData.medications?.map((m, i) => (
             <span key={i} className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs bg-emerald-500/20 text-emerald-300">

@@ -1,10 +1,8 @@
 import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Calendar as CalendarIcon, List, LayoutGrid, Plus, Edit, Trash2,
-  Clock, Video, Phone, UserRound,
-  CalendarDays, Stethoscope, CheckCircle2, XCircle,
-  AlertCircle, ArrowUpDown
+  Calendar as CalendarIcon, List, Plus, Edit, Trash2,
+  Video, Phone, UserRound, CalendarDays, ArrowUpDown
 } from 'lucide-react';
 import { GlassCard } from '../components/ui/GlassCard';
 import { GlassButton } from '../components/ui/GlassButton';
@@ -16,15 +14,9 @@ import { EmptyState } from '../components/ui/EmptyState';
 import { CalendarView } from '../components/calendar/CalendarView';
 import { cn } from '../utils/cn';
 import { useAppointments } from '../context/AppointmentsContext';
-import { db } from '../data';
 import type { Appointment } from '../types';
-
-const STATUS_CONFIG = {
-  Scheduled:  { color: 'bg-indigo-500',  text: 'text-indigo-300',  bg: 'bg-indigo-500/15',  border: 'border-indigo-500/30',  icon: <Clock className="w-3.5 h-3.5" /> },
-  Completed:  { color: 'bg-emerald-500', text: 'text-emerald-300', bg: 'bg-emerald-500/15', border: 'border-emerald-500/30', icon: <CheckCircle2 className="w-3.5 h-3.5" /> },
-  Cancelled:  { color: 'bg-red-500',     text: 'text-red-300',     bg: 'bg-red-500/15',     border: 'border-red-500/30',     icon: <XCircle className="w-3.5 h-3.5" /> },
-  'No-Show':  { color: 'bg-amber-500',   text: 'text-amber-300',   bg: 'bg-amber-500/15',   border: 'border-amber-500/30',   icon: <AlertCircle className="w-3.5 h-3.5" /> },
-};
+import { APPOINTMENT_STATUS } from '../utils/status';
+import { usePatients } from '../context/PatientsContext';
 
 const TYPE_CONFIG = {
   'In-Person': { icon: <UserRound className="w-3.5 h-3.5" />, label: 'In-Person', color: 'text-indigo-300', bg: 'bg-indigo-500/10' },
@@ -35,8 +27,8 @@ const TYPE_CONFIG = {
 export const Appointments: React.FC = () => {
   const navigate = useNavigate();
   const { appointments, removeAppointment } = useAppointments();
+  const { patients } = usePatients();
   const [viewMode, setViewMode] = useState<'calendar' | 'list'>('calendar');
-  const [listLayout, setListLayout] = useState<'card' | 'table'>('card');
 
   // Filter & Search states
   const [searchTerm, setSearchTerm] = useState('');
@@ -202,22 +194,6 @@ export const Appointments: React.FC = () => {
                   <ArrowUpDown className="w-4 h-4" />
                   {dateSort === 'asc' ? 'Oldest' : 'Newest'}
                 </GlassButton>
-                <div className="flex items-center bg-[var(--surface-2)] border border-[var(--border)] rounded-lg p-0.5">
-                  <button
-                    onClick={() => setListLayout('card')}
-                    className={cn('h-8 px-2.5 rounded-md text-xs font-medium transition-colors', listLayout === 'card' ? 'bg-[var(--surface-3)] text-app' : 'text-app-muted hover:text-app')}
-                    title="Card view"
-                  >
-                    <LayoutGrid className="w-4 h-4" />
-                  </button>
-                  <button
-                    onClick={() => setListLayout('table')}
-                    className={cn('h-8 px-2.5 rounded-md text-xs font-medium transition-colors', listLayout === 'table' ? 'bg-[var(--surface-3)] text-app' : 'text-app-muted hover:text-app')}
-                    title="Table view"
-                  >
-                    <List className="w-4 h-4" />
-                  </button>
-                </div>
               </div>
             </div>
           </GlassCard>
@@ -232,7 +208,7 @@ export const Appointments: React.FC = () => {
                 action={{ label: "Book appointment", onClick: () => navigate("/appointments/new"), icon: Plus }}
               />
             </GlassCard>
-          ) : listLayout === 'table' ? (
+          ) : (
             <GlassCard padding="none" className="overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[840px] text-sm">
@@ -248,9 +224,9 @@ export const Appointments: React.FC = () => {
                   </thead>
                   <tbody>
                     {filteredAppointments.map((apt) => {
-                      const statusCfg = STATUS_CONFIG[apt.status];
+                      const statusCfg = APPOINTMENT_STATUS[apt.status];
                       const typeCfg = TYPE_CONFIG[apt.type];
-                      const patient = db.patients.find(p => p.id === apt.patientId);
+                      const patient = patients.find(p => p.id === apt.patientId);
                       return (
                         <tr key={apt.id} className="border-b border-[var(--border)] last:border-0 hover:bg-[var(--surface-2)] transition-colors">
                           <td className="px-5 py-3">
@@ -275,7 +251,7 @@ export const Appointments: React.FC = () => {
                           </td>
                           <td className="px-5 py-3">
                             <span className={cn('inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs border', statusCfg.bg, statusCfg.border, statusCfg.text)}>
-                              {statusCfg.icon}{apt.status}
+                              {apt.status}
                             </span>
                           </td>
                           <td className="px-5 py-3">
@@ -291,49 +267,6 @@ export const Appointments: React.FC = () => {
                 </table>
               </div>
             </GlassCard>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-              {filteredAppointments.map((apt) => {
-                const statusCfg = STATUS_CONFIG[apt.status];
-                const typeCfg = TYPE_CONFIG[apt.type];
-                const patient = db.patients.find(p => p.id === apt.patientId);
-                return (
-                  <GlassCard key={apt.id} padding="none" className="p-4 group">
-                    <div className="flex items-start gap-3">
-                      {patient?.avatar ? (
-                        <img src={patient.avatar} alt={apt.patientName} className="w-11 h-11 rounded-xl border border-[var(--border)] object-cover flex-shrink-0" />
-                      ) : (
-                        <div className="w-11 h-11 rounded-xl bg-[var(--surface-3)] flex items-center justify-center flex-shrink-0"><UserRound className="w-5 h-5 text-app-subtle" /></div>
-                      )}
-                      <div className="flex-1 min-w-0">
-                        <p className="font-semibold text-app truncate">{apt.patientName}</p>
-                        <p className="text-xs text-app-subtle flex items-center gap-1 mt-0.5">
-                          <Stethoscope className="w-3 h-3" /> {apt.doctorName}
-                        </p>
-                      </div>
-                      <span className={cn('inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] border flex-shrink-0', statusCfg.bg, statusCfg.border, statusCfg.text)}>
-                        {statusCfg.icon}{apt.status}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between mt-3 pt-3 border-t border-[var(--border)]">
-                      <div className="flex items-center gap-2 text-sm text-app-muted">
-                        <Clock className="w-4 h-4 text-app-subtle" />
-                        <span>{apt.date}</span>
-                        <span className="text-app-subtle">·</span>
-                        <span className="font-medium text-app">{apt.time}</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className={cn('inline-flex items-center gap-1 text-xs', typeCfg.color)}>{typeCfg.icon}{apt.type}</span>
-                        <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
-                          <button onClick={() => openEditModal(apt)} title="Edit" className="p-1.5 rounded-lg hover:bg-[var(--surface-3)] text-app-subtle hover:text-app transition-colors"><Edit className="w-3.5 h-3.5" /></button>
-                          <button onClick={() => openDeleteModal(apt)} title="Delete" className="p-1.5 rounded-lg hover:bg-red-500/15 text-app-subtle hover:text-red-400 transition-colors"><Trash2 className="w-3.5 h-3.5" /></button>
-                        </div>
-                      </div>
-                    </div>
-                  </GlassCard>
-                );
-              })}
-            </div>
           )}
         </div>
       )}

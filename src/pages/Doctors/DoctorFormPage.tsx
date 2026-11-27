@@ -25,6 +25,7 @@ export const DoctorFormPage: React.FC = () => {
 
   return (
     <FormPageLayout
+      missing={isEdit && !editing}
       title={isEdit ? 'Edit Doctor' : 'Add New Doctor'}
       subtitle={isEdit ? editing?.name : 'Create a new doctor profile'}
       backLabel="Back to Doctors"

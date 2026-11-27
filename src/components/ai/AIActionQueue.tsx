@@ -6,7 +6,6 @@ import { GlassButton } from '../ui/GlassButton';
 import { EmptyState } from '../ui/EmptyState';
 import { AIActionCard } from './AIActionCard';
 import { useAIActions } from '../../context/AIActionsContext';
-import { useToast } from '../../context/ToastContext';
 import { isDemo } from '../../lib/supabase';
 
 /**
@@ -14,23 +13,11 @@ import { isDemo } from '../../lib/supabase';
  * work can be cleared from here without navigating into another module.
  */
 export const AIActionQueue: React.FC<{ limit?: number }> = ({ limit = 4 }) => {
-  const { pending, batchApprovable, approveMany, minutesSaved, resetAll, resetMany } = useAIActions();
-  const { toast } = useToast();
+  const { pending, batchApprovable, approveAllSafe, minutesSaved, resetAll } = useAIActions();
   const navigate = useNavigate();
 
   const visible = pending.slice(0, limit);
 
-  const approveAll = () => {
-    const ids = batchApprovable.map(a => a.id);
-    if (ids.length === 0) return;
-    const saved = batchApprovable.reduce((sum, a) => sum + a.minutesSaved, 0);
-    approveMany(ids);
-    toast(`${ids.length} action${ids.length === 1 ? '' : 's'} approved`, {
-      description: `Roughly ${saved} minutes of manual work avoided.`,
-      variant: 'ai',
-      action: { label: 'Undo all', onClick: () => resetMany(ids) },
-    });
-  };
 
   return (
     <GlassCard hover={false} padding="sm" className="relative overflow-hidden reveal h-full flex flex-col" style={{ animationDelay: '120ms' }}>
@@ -53,7 +40,7 @@ export const AIActionQueue: React.FC<{ limit?: number }> = ({ limit = 4 }) => {
           </div>
 
           {batchApprovable.length > 0 && (
-            <GlassButton variant="primary" size="sm" onClick={approveAll}>
+            <GlassButton variant="primary" size="sm" onClick={approveAllSafe}>
               <CheckCheck className="w-3.5 h-3.5" />
               {/* Say which ones when clinical drafts are held back, so "12" beside "18 drafted" isn't a mystery. */}
               {batchApprovable.length === pending.length ? `Approve all ${pending.length}` : `Approve ${batchApprovable.length} non-clinical`}
@@ -83,7 +70,7 @@ export const AIActionQueue: React.FC<{ limit?: number }> = ({ limit = 4 }) => {
                 ~{pending.reduce((s, a) => s + a.minutesSaved, 0)} min of manual work still queued
               </p>
               <button
-                onClick={() => navigate('/ai-insights')}
+                onClick={() => navigate('/approvals')}
                 className="text-sm text-app-muted hover:text-app transition-colors flex items-center gap-1.5 focus-ring rounded"
               >
                 Review all {pending.length} <ArrowUpRight className="w-3.5 h-3.5" />

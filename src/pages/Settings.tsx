@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
-  User, Bell, Shield, Palette, Save, Check, Sun, Moon, LogOut, Building2, Globe, Mail, Send, X, CreditCard,
+  User, Shield, Palette, Save, Check, Sun, Moon, LogOut, Building2, Globe,
   Sparkles, Lock, RotateCcw,
 } from 'lucide-react';
 import { GlassCard } from '../components/ui/GlassCard';
@@ -10,42 +10,40 @@ import { GlassSelect } from '../components/ui/GlassSelect';
 import { GlassButton } from '../components/ui/GlassButton';
 import { useTheme } from '../context/ThemeContext';
 import { useSession } from '../context/SessionContext';
-import { useStaff } from '../context/StaffContext';
+import { useTeamMembers } from '../hooks/useTeamMembers';
 import { useToast } from '../context/ToastContext';
-import { FACILITY_TYPES, INVITABLE_ROLES, PLANS, getPlan, trialDaysLeft } from '../data/workspace';
-import type { Invite } from '../data/workspace';
+import { FACILITY_TYPES, getPlan, trialDaysLeft } from '../data/workspace';
 import { useAIInstructions } from '../hooks/useAIInstructions';
 import { BASE_RULES, MAX_INSTRUCTIONS_LENGTH, systemPromptBlocks } from '../../supabase/functions/_shared/system-prompt';
 import { cn } from '../utils/cn';
+import { supabase } from '../lib/supabase';
 
 export const Settings: React.FC = () => {
-  const [notify, setNotify] = useState<Record<string, boolean>>({});
   const [params, setParams] = useSearchParams();
   const { theme, themes, setTheme } = useTheme();
   const { role, signOut } = useSession();
 
   const tabs = [
-    { id: 'profile', label: 'Profile', icon: User },
     // Plan, billing and invites belong to whoever runs the hospital.
     ...(role.id === 'admin' ? [
-      { id: 'workspace', label: 'Workspace & billing', icon: Building2 },
+      { id: 'workspace', label: 'Workspace', icon: Building2 },
       { id: 'ai', label: 'AI instructions', icon: Sparkles },
     ] : []),
-    { id: 'notifications', label: 'Notifications', icon: Bell },
-    { id: 'security', label: 'Security', icon: Shield },
+    // Demo accounts have fixed passwords; a real account can set its own.
+    ...(supabase ? [{ id: 'security', label: 'Password', icon: Shield }] : []),
     { id: 'appearance', label: 'Appearance', icon: Palette },
   ];
 
   // The tab lives in the URL so the header's plan badge can deep-link here.
   const requested = params.get('tab');
-  const activeTab = tabs.some(t => t.id === requested) ? requested! : 'profile';
+  const activeTab = tabs.some(t => t.id === requested) ? requested! : tabs[0].id;
   const setActiveTab = (id: string) => setParams({ tab: id }, { replace: true });
 
   return (
     <div className="space-y-6">
       <div className="space-y-1">
         <h1 className="text-2xl sm:text-[28px] font-bold text-app tracking-tight">Settings</h1>
-        <p className="text-white/60">Manage your account preferences</p>
+        <p className="text-app-muted">Manage your account preferences</p>
       </div>
       <GlassCard className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
@@ -75,24 +73,6 @@ export const Settings: React.FC = () => {
         </div>
       </GlassCard>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {[
-          { label: 'Account Role', value: role.name, icon: User },
-          { label: 'Notifications', value: 'Enabled', icon: Bell },
-          { label: 'Security Score', value: 'Strong', icon: Shield }
-        ].map((item, i) => (
-          <GlassCard key={item.label} hover={false} className="reveal hover-lift flex items-center gap-3" style={{ animationDelay: `${i * 70}ms` }}>
-            <div className="p-3 rounded-2xl bg-white/10">
-              <item.icon className="w-5 h-5 text-white/70" />
-            </div>
-            <div>
-              <p className="text-xs text-white/50">{item.label}</p>
-              <p className="text-lg font-semibold text-white">{item.value}</p>
-            </div>
-          </GlassCard>
-        ))}
-      </div>
-
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
         {/* Sidebar */}
         <GlassCard className="lg:h-fit">
@@ -116,81 +96,10 @@ export const Settings: React.FC = () => {
 
         {/* Content */}
         <div key={activeTab} className="lg:col-span-3 reveal">
-          {activeTab === 'profile' && (
-            <GlassCard>
-              <h2 className="text-xl font-semibold text-white mb-6">Profile Settings</h2>
-              <div className="space-y-6">
-                <div className="flex items-center gap-6">
-                  <img
-                    src={role.demoUser.avatar}
-                    alt="Profile"
-                    className="w-24 h-24 rounded-2xl border-4 border-white/10"
-                  />
-                  <div>
-                    <GlassButton variant="primary" size="sm">Change Avatar</GlassButton>
-                    <p className="text-sm text-white/50 mt-2">JPG, PNG or GIF. Max size 2MB.</p>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <GlassInput label="Full Name" defaultValue={role.demoUser.name} />
-                  <GlassInput label="Email" defaultValue={role.demoUser.email} />
-                  <GlassInput label="Phone" defaultValue="+1 (555) 000-0000" />
-                  <GlassInput label="Department" defaultValue="Administration" />
-                </div>
-
-                <div className="flex justify-end">
-                  <GlassButton variant="primary">
-                    <Save className="w-4 h-4 mr-2" />
-                    Save Changes
-                  </GlassButton>
-                </div>
-              </div>
-            </GlassCard>
-          )}
-
           {activeTab === 'workspace' && <WorkspaceSettings />}
           {activeTab === 'ai' && <AIInstructionsSettings />}
 
-          {activeTab === 'notifications' && (
-            <GlassCard>
-              <h2 className="text-xl font-semibold text-white mb-6">Notification Preferences</h2>
-              <div className="space-y-4">
-                {[
-                  { id: 'email', label: 'Email Notifications', desc: 'Receive email updates about appointments' },
-                  { id: 'ai', label: 'AI Alerts', desc: 'Get notified about critical AI predictions' },
-                  { id: 'lab', label: 'Lab Results', desc: 'Notification when lab results are ready' },
-                  { id: 'billing', label: 'Billing Updates', desc: 'Payment and invoice notifications' },
-                ].map((item) => (
-                  <div key={item.id} className="flex items-center justify-between gap-4 p-4 rounded-xl bg-[var(--surface-2)]">
-                    <div>
-                      <p id={`notify-${item.id}`} className="font-medium text-app">{item.label}</p>
-                      <p className="text-sm text-app-muted">{item.desc}</p>
-                    </div>
-                    <Switch
-                      checked={notify[item.id] ?? true}
-                      onChange={on => setNotify(prev => ({ ...prev, [item.id]: on }))}
-                      labelledBy={`notify-${item.id}`}
-                    />
-                  </div>
-                ))}
-              </div>
-            </GlassCard>
-          )}
-
-          {activeTab === 'security' && (
-            <GlassCard>
-              <h2 className="text-xl font-semibold text-white mb-6">Security Settings</h2>
-              <div className="space-y-6">
-                <GlassInput label="Current Password" type="password" autoComplete="current-password" />
-                <GlassInput label="New Password" type="password" autoComplete="new-password" />
-                <GlassInput label="Confirm New Password" type="password" autoComplete="new-password" />
-                <div className="flex justify-end">
-                  <GlassButton variant="primary">Update Password</GlassButton>
-                </div>
-              </div>
-            </GlassCard>
-          )}
+          {activeTab === 'security' && <PasswordSettings />}
 
           {activeTab === 'appearance' && (
             <GlassCard>
@@ -253,52 +162,21 @@ export const Settings: React.FC = () => {
 };
 
 const WorkspaceSettings: React.FC = () => {
-  const { workspace, updateWorkspace, addInvite, revokeInvite } = useSession();
-  const { staff } = useStaff();
+  const { workspace, updateWorkspace } = useSession();
+  const { members } = useTeamMembers();
   const { toast } = useToast();
 
   const [name, setName] = useState(workspace.name);
   const [facilityType, setFacilityType] = useState(workspace.facilityType);
-  const [inviteEmail, setInviteEmail] = useState('');
-  const [inviteRole, setInviteRole] = useState<Invite['roleId']>('doctor');
 
   const plan = getPlan(workspace.planId);
   const daysLeft = trialDaysLeft(workspace.trialEndsAt);
-  const seatsUsed = staff.length + workspace.invites.length;
+  const seatsUsed = (members?.length ?? 0) + workspace.invites.length;
 
   const saveDetails = async (e: React.FormEvent) => {
     e.preventDefault();
     const error = await updateWorkspace({ name: name.trim(), facilityType });
     toast(error ? 'Couldn’t save workspace' : 'Workspace updated', { description: error ?? undefined, variant: error ? 'error' : 'success' });
-  };
-
-  const switchPlan = async (planId: string) => {
-    const error = await updateWorkspace({ planId });
-    if (error) {
-      toast('Plan not changed', { description: error, variant: 'warning' });
-      return;
-    }
-    toast(`Switched to ${getPlan(planId).name}`, {
-      description: daysLeft === null ? 'The change applies from your next invoice.' : 'Your trial continues on the new plan.',
-      variant: 'success',
-    });
-  };
-
-  const sendInvite = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const email = inviteEmail.trim().toLowerCase();
-    const error = await addInvite({ email, roleId: inviteRole });
-    if (error) {
-      toast('Invite not sent', { description: error, variant: 'warning' });
-      return;
-    }
-    setInviteEmail('');
-    toast('Invite sent', { description: email, variant: 'success' });
-  };
-
-  const onRevoke = async (email: string) => {
-    const error = await revokeInvite(email);
-    if (error) toast('Couldn’t revoke invite', { description: error, variant: 'error' });
   };
 
   return (
@@ -324,27 +202,19 @@ const WorkspaceSettings: React.FC = () => {
       <GlassCard>
         <div className="flex flex-wrap items-start justify-between gap-3 mb-6">
           <div>
-            <h2 className="text-xl font-semibold text-app mb-1">Plan & billing</h2>
+            <h2 className="text-xl font-semibold text-app mb-1">Plan</h2>
             <p className="text-sm text-app-subtle">
               {daysLeft === null
                 ? `${plan.name} · ${plan.price}${plan.per}`
                 : `${plan.name} trial · ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left`}
             </p>
           </div>
-          {daysLeft !== null && (
-            <GlassButton
-              variant="outline"
-              onClick={() => toast('Billing isn’t connected yet', { description: 'Payments arrive with the backend integration.', variant: 'info' })}
-            >
-              <CreditCard className="w-4 h-4" /> Add payment method
-            </GlassButton>
-          )}
         </div>
 
         {/* Seats */}
         <div className="mb-6">
           <div className="flex justify-between text-sm mb-1.5">
-            <span className="text-app-muted">Staff seats</span>
+            <Link to="/staff" className="text-app-muted hover:text-app hover:underline">Staff seats · manage team</Link>
             <span className="font-medium text-app">
               {seatsUsed}{plan.seats ? ` / ${plan.seats}` : ' · unlimited'}
             </span>
@@ -359,87 +229,13 @@ const WorkspaceSettings: React.FC = () => {
           )}
           {plan.seats && seatsUsed > plan.seats && (
             <p className="mt-1.5 text-xs text-[color:var(--danger)]">
-              You're over this plan's seat limit — move up a plan to add more staff.
+              You're over this plan's seat limit. Contact MediAI to move up a plan.
             </p>
           )}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {PLANS.map(p => {
-            const current = p.id === plan.id;
-            return (
-              <div
-                key={p.id}
-                className={cn(
-                  'p-4 rounded-xl border flex flex-col',
-                  current ? 'border-transparent ring-2 ring-primary bg-primary/10' : 'bg-[var(--surface-2)] border-[var(--border)]'
-                )}
-              >
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="font-semibold text-app">{p.name}</span>
-                  <span className="text-sm font-semibold text-app">
-                    {p.price}<span className="text-app-subtle font-normal">{p.per}</span>
-                  </span>
-                </div>
-                <p className="mt-1 mb-4 text-xs text-app-muted leading-relaxed flex-1">{p.blurb}</p>
-                {current ? (
-                  <span className="inline-flex items-center gap-1 text-sm font-medium text-primary">
-                    <Check className="w-4 h-4" /> Current plan
-                  </span>
-                ) : (
-                  <GlassButton size="sm" variant="outline" onClick={() => switchPlan(p.id)}>
-                    {p.seats === null ? 'Contact sales' : `Switch to ${p.name}`}
-                  </GlassButton>
-                )}
-              </div>
-            );
-          })}
-        </div>
       </GlassCard>
 
-      <GlassCard>
-        <h2 className="text-xl font-semibold text-app mb-1">Invite your team</h2>
-        <p className="text-sm text-app-subtle mb-6">Each person signs in to the workspace for their role.</p>
-
-        <form onSubmit={sendInvite} className="flex flex-col sm:flex-row sm:items-end gap-3">
-          <GlassInput
-            label="Email"
-            type="email"
-            value={inviteEmail}
-            onChange={e => setInviteEmail(e.target.value)}
-            placeholder={`colleague@${workspace.slug}.com`}
-            icon={<Mail className="w-4 h-4" />}
-            required
-          />
-          <div className="sm:w-48 flex-shrink-0">
-            <GlassSelect label="Role" options={INVITABLE_ROLES} value={inviteRole} onChange={e => setInviteRole(e.target.value as Invite['roleId'])} />
-          </div>
-          <GlassButton type="submit" variant="outline" className="h-11 flex-shrink-0">
-            <Send className="w-4 h-4" /> Send invite
-          </GlassButton>
-        </form>
-
-        {workspace.invites.length > 0 && (
-          <ul className="mt-5 divide-y divide-[var(--border)] border-t border-[var(--border)]">
-            {workspace.invites.map(inv => (
-              <li key={inv.email} className="flex items-center gap-3 py-3">
-                <Mail className="w-4 h-4 text-app-subtle flex-shrink-0" />
-                <span className="text-sm text-app truncate flex-1">{inv.email}</span>
-                <span className="text-xs text-app-muted">{INVITABLE_ROLES.find(r => r.value === inv.roleId)?.label}</span>
-                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400">Pending</span>
-                <button
-                  type="button"
-                  onClick={() => onRevoke(inv.email)}
-                  aria-label={`Revoke invite for ${inv.email}`}
-                  className="p-1 rounded-md text-app-subtle hover:text-app focus-ring"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </GlassCard>
     </div>
   );
 };
@@ -597,29 +393,36 @@ const AIInstructionsSettings: React.FC = () => {
   );
 };
 
-/**
- * An on/off switch: green when on, with a focus ring and a real name for
- * screen readers. Colours come from tokens and fixed shades, not `bg-white/*`,
- * which the light theme overrides with !important (why the old switch never
- * changed colour when turned on).
- */
-const Switch: React.FC<{ checked: boolean; onChange: (on: boolean) => void; labelledBy: string }> = ({ checked, onChange, labelledBy }) => (
-  <button
-    type="button"
-    role="switch"
-    aria-checked={checked}
-    aria-labelledby={labelledBy}
-    onClick={() => onChange(!checked)}
-    className={cn(
-      'relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors focus-ring',
-      checked ? 'bg-emerald-600' : 'bg-[var(--surface-3)] ring-1 ring-inset ring-[var(--border-strong)]'
-    )}
-  >
-    <span
-      className={cn(
-        'inline-block h-5 w-5 rounded-full bg-white shadow transition-transform',
-        checked ? 'translate-x-[22px]' : 'translate-x-0.5'
-      )}
-    />
-  </button>
-);
+/** Sets a new password for the signed-in account. A reset-password link signs you in and lands here. */
+const PasswordSettings: React.FC = () => {
+  const { toast } = useToast();
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [saving, setSaving] = useState(false);
+  const mismatch = confirm !== '' && confirm !== password;
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!supabase || mismatch) return;
+    setSaving(true);
+    const { error } = await supabase.auth.updateUser({ password });
+    setSaving(false);
+    if (error) { toast('Password not changed', { description: error.message, variant: 'error' }); return; }
+    setPassword(''); setConfirm('');
+    toast('Password changed', { description: 'Use it the next time you sign in.', variant: 'success' });
+  };
+
+  return (
+    <GlassCard>
+      <h2 className="text-xl font-semibold text-app mb-6">Change password</h2>
+      <form onSubmit={submit} className="space-y-6">
+        <GlassInput label="New password" type="password" autoComplete="new-password" minLength={8} required value={password} onChange={e => setPassword(e.target.value)} />
+        <GlassInput label="Confirm new password" type="password" autoComplete="new-password" required value={confirm} onChange={e => setConfirm(e.target.value)}
+          error={mismatch ? 'The passwords don’t match.' : undefined} />
+        <div className="flex justify-end">
+          <GlassButton type="submit" variant="primary" disabled={saving || mismatch}>Update password</GlassButton>
+        </div>
+      </form>
+    </GlassCard>
+  );
+};

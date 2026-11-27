@@ -13,6 +13,7 @@ import { EmptyState } from '../components/ui/EmptyState';
 import { MiniStat } from '../components/ui/StatCard';
 import { SortableHeader, TableHeader, useSort } from '../components/ui/DataTable';
 import { useToast } from '../context/ToastContext';
+import { stockDraftId } from '../data/aiActions';
 import { useAIActions } from '../context/AIActionsContext';
 import { usePharmacy } from '../context/PharmacyContext';
 import { daysUntilExpiry, reorderLevelOf, stockStatus, targetStockOf, LOW_STOCK_UNITS } from '../data/pharmacy';
@@ -92,8 +93,10 @@ export const Pharmacy: React.FC = () => {
 
   // The row's button acts on the same reorder draft that sits in the queue,
   // so approving in either place is one decision, not two purchase orders.
-  const { allActions, statusOf, approve, dismiss, reset, canAction } = useAIActions();
-  const reorderDraft = (id: string) => allActions.find(a => a.id === `STOCK-${id}-reorder`);
+  const { allActions, statusOf, approve, reset, canAction } = useAIActions();
+  const stockDraft = (id: string, op: 'quarantine' | 'reorder') =>
+    allActions.find(a => a.stockItem?.medicineId === id && a.stockItem.op === op);
+  const reorderDraft = (id: string) => stockDraft(id, 'reorder');
   const approveDraft = (id: string, title: string) => {
     const draft = allActions.find(a => a.id === id);
     if (!draft) return;
@@ -181,7 +184,7 @@ export const Pharmacy: React.FC = () => {
                     const status = stockStatus(m);
                     const days = daysUntilExpiry(m);
                     const draft = reorderDraft(m.id);
-                    const quarantine = allActions.find(a => a.id === `STOCK-${m.id}-quarantine`);
+                    const quarantine = stockDraft(m.id, 'quarantine');
                     const pct = Math.min(100, Math.round((m.stock / targetStockOf(m)) * 100));
                     return (
                       <tr key={m.id} className="hover:bg-[var(--surface-2)] transition-colors">
@@ -203,7 +206,8 @@ export const Pharmacy: React.FC = () => {
                         </td>
                         <td className="hidden lg:table-cell px-4 py-2.5 tabular-nums text-app-muted">${m.unitPrice.toFixed(2)}</td>
                         <td className="px-4 py-2.5 whitespace-nowrap">
-                          {statusOf(`STOCK-${m.id}-quarantine`) === 'approved'
+                          {/* This batch was pulled and nothing has arrived since. */}
+                          {m.stock === 0 && statusOf(stockDraftId(m, 'quarantine')) === 'approved'
                             ? <GlassBadge variant="default" size="sm">Quarantined</GlassBadge>
                             : <GlassBadge variant={statusVariant(status)} size="sm">{status}</GlassBadge>}
                         </td>
@@ -257,10 +261,11 @@ export const Pharmacy: React.FC = () => {
         onReceive={(units, expiry) => {
           if (!receiving) return;
           receiveStock(receiving.id, units, expiry);
-          // The delivery answers any open reorder draft for this item; don't leave it in the queue.
+          // A delivery is a new batch, so the old batch's drafts fall away on their own;
+          // a shelf that's still short gets a fresh reorder for what's left.
           const open = reorderDraft(receiving.id);
-          const cleared = open && statusOf(open.id) === 'pending' && canAction(open);
-          if (cleared) dismiss(open.id);
+          const after = { ...receiving, stock: (daysUntilExpiry(receiving) <= 0 ? 0 : receiving.stock) + units, expiryDate: expiry };
+          const cleared = open && statusOf(open.id) === 'pending' && stockStatus(after) === 'In Stock';
           toast('Stock received', {
             description: `${units} units of ${receiving.name}, expiring ${expiry}.${cleared ? ' Its reorder draft is cleared from the queue.' : ''}`,
             variant: 'success',

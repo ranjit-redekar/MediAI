@@ -7,6 +7,20 @@ const SLOT_MINUTES = 30;
 const toMinutes = (hhmm: string) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
 const toClock = (mins: number) => `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
 
+/** Why a doctor can't take this slot, or null when they can. */
+export function slotProblem(doctor: Doctor, appointments: Appointment[], date: string, time: string): string | null {
+  const [y, m, d] = date.split('-').map(Number);
+  const hours = doctor.schedule.find(s => s.isAvailable && s.day === DAY_NAMES[new Date(y, m - 1, d).getDay()]);
+  if (!hours) return `${doctor.name} doesn't work that day.`;
+  const t = toMinutes(time);
+  if (Number.isNaN(t) || t % SLOT_MINUTES) return 'Slots start on the hour or half hour.';
+  if (t < toMinutes(hours.startTime) || t + SLOT_MINUTES > toMinutes(hours.endTime)) {
+    return `${doctor.name} works ${hours.startTime}–${hours.endTime} that day.`;
+  }
+  const clash = appointments.some(a => a.doctorId === doctor.id && a.status === 'Scheduled' && a.date === date && a.time === time);
+  return clash ? `${doctor.name} is already booked then.` : null;
+}
+
 /**
  * The doctor's first free 30-minute slot from `now`: on a working day, inside
  * their hours, not already booked, and not in the past.

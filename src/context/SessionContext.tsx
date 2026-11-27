@@ -28,15 +28,12 @@ export interface SignUpInput {
   workspaceName: string;
   slug: string;
   facilityType: string;
-  teamSize: string;
-  planId: string;
   fullName: string;
   email: string;
   password: string;
-  invites: Invite[];
 }
 
-type WorkspaceFields = Partial<Pick<Workspace, 'name' | 'facilityType' | 'teamSize' | 'planId'>>;
+type WorkspaceFields = Partial<Pick<Workspace, 'name' | 'facilityType' | 'planId'>>;
 
 interface SessionContextValue {
   /** True when no backend is configured — mock data and the role picker. */
@@ -169,7 +166,7 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
   /**
    * Clears everything the previous person did, not just the session record.
    *
-   * The data providers (patients, appointments, AI actions, staff, journey)
+   * The data providers (patients, appointments, AI actions, journey)
    * hold their mutations in React state above the router and never unmount, so
    * dropping the storage key alone would leave the next person looking at the
    * last person's approved actions and edited records. A full document load is
@@ -237,13 +234,11 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
         name: input.workspaceName,
         slug: input.slug,
         facilityType: input.facilityType,
-        teamSize: input.teamSize,
-        planId: input.planId,
+        planId: DEMO_WORKSPACE.planId,
         trialEndsAt: trialEndDate(),
         adminName: input.fullName,
         adminEmail: input.email,
-        invites: input.invites,
-        createdAt: new Date().toISOString(),
+        invites: [],
       });
       signInAs('admin', input.email);
       return {};
@@ -261,9 +256,6 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
           workspace_name: input.workspaceName,
           workspace_slug: input.slug,
           facility_type: input.facilityType,
-          team_size: input.teamSize,
-          plan_id: input.planId,
-          invites: input.invites.map(i => ({ email: i.email, role: i.roleId })),
         },
       },
     });
@@ -306,7 +298,7 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
     const { error } = await supabase
       .from('workspaces')
-      .update({ name: fields.name, facility_type: fields.facilityType, team_size: fields.teamSize })
+      .update({ name: fields.name, facility_type: fields.facilityType })
       .eq('id', member.workspaceId);
     if (error) return error.message;
     patchMember(ws => ({ ...ws, ...fields }));

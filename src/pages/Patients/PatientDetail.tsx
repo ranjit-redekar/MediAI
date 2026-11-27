@@ -19,10 +19,13 @@ import { db } from '../../data';
 import { cn } from '../../utils/cn';
 import { todayKey } from '../../utils/date';
 import { isDemo } from '../../lib/supabase';
+import { useSession } from '../../context/SessionContext';
+import { DRAFT_ROLES } from '../../data/accessRoles';
 import type { Appointment, MedicalRecord, Patient } from '../../types';
 import { useAIActions } from '../../context/AIActionsContext';
 import { AIActionCard } from '../../components/ai/AIActionCard';
 import { AllergyRow } from '../../components/patients/AllergyRow';
+import { APPOINTMENT_STATUS, RISK_BAR, RISK_TEXT, riskLevel } from '../../utils/status';
 import { useAppointments } from '../../context/AppointmentsContext';
 
 type TabId = 'overview' | 'history' | 'labs' | 'appointments';
@@ -38,7 +41,7 @@ export const PatientDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
-  const { getPatient } = usePatients();
+  const { getPatient, updatePatient } = usePatients();
   const patient = getPatient(id ?? '');
   const aiInsight = db.aiInsights.find(i => i.patientId === id);
   const { appointments } = useAppointments();
@@ -46,7 +49,6 @@ export const PatientDetail: React.FC = () => {
 
   const [activeTab, setActiveTab] = useState<TabId>('overview');
 
-  const [patientData, setPatientData] = useState(patient);
   const [isEditingContact, setIsEditingContact] = useState(false);
   const [contactDraft, setContactDraft] = useState({
     phone: patient?.phone ?? '',
@@ -56,7 +58,6 @@ export const PatientDetail: React.FC = () => {
 
   useEffect(() => {
     if (!patient) return;
-    setPatientData(patient);
     setContactDraft({
       phone: patient.phone,
       email: patient.email,
@@ -65,11 +66,11 @@ export const PatientDetail: React.FC = () => {
   }, [patient]);
 
   const handleContactSave = () => {
-    setPatientData(prev => (prev ? { ...prev, ...contactDraft } : prev));
+    if (patient) updatePatient(patient.id, contactDraft);
     setIsEditingContact(false);
   };
 
-  if (!patient || !patientData) {
+  if (!patient) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
         <GlassCard hover={false} padding="lg" className="max-w-md w-full text-center">
@@ -109,7 +110,7 @@ export const PatientDetail: React.FC = () => {
 
       {/* Breadcrumb */}
       <div className="flex flex-wrap items-center gap-2 text-xs text-white/50">
-        {['Dashboard', 'Patients', patientData.name].map((crumb, index) => (
+        {['Dashboard', 'Patients', patient.name].map((crumb, index) => (
           <span key={crumb} className="flex items-center gap-2">
             <span className={`px-2 py-0.5 rounded-full border ${index === 2 ? 'border-violet-500/40 text-white' : 'border-white/15'}`}>
               {crumb}
@@ -123,8 +124,8 @@ export const PatientDetail: React.FC = () => {
       <div className="relative overflow-hidden rounded-3xl">
         <div className="absolute inset-0 glass-card rounded-3xl" />
         <div className={`absolute inset-0 rounded-3xl bg-gradient-to-r to-transparent ${
-          patientData.status === 'Critical' ? 'from-red-500/20 via-red-500/[0.05]' :
-          patientData.aiRiskScore && patientData.aiRiskScore >= 40 ? 'from-amber-500/20 via-amber-500/[0.05]' :
+          patient.status === 'Critical' ? 'from-red-500/20 via-red-500/[0.05]' :
+          patient.aiRiskScore && riskLevel(patient.aiRiskScore) !== 'Low' ? 'from-amber-500/20 via-amber-500/[0.05]' :
           'from-indigo-500/15 via-violet-500/[0.06]'}`} />
 
         <div className="relative p-6 md:p-8">
@@ -132,8 +133,8 @@ export const PatientDetail: React.FC = () => {
             {/* Avatar + Status */}
             <div className="relative flex-shrink-0">
               <img
-                src={patientData.avatar}
-                alt={patientData.name}
+                src={patient.avatar}
+                alt={patient.name}
                 className="w-24 h-24 md:w-32 md:h-32 rounded-3xl border-4 border-white/20 object-cover shadow-2xl"
               />
             </div>
@@ -141,14 +142,14 @@ export const PatientDetail: React.FC = () => {
             {/* Core Info */}
             <div className="flex-1 min-w-0">
               <div className="flex flex-wrap items-center gap-3 mb-1">
-                <h1 className="text-2xl sm:text-[28px] font-bold text-app tracking-tight">{patientData.name}</h1>
-                {patientData.status === 'Critical' && (
+                <h1 className="text-2xl sm:text-[28px] font-bold text-app tracking-tight">{patient.name}</h1>
+                {patient.status === 'Critical' && (
                   <span className="flex items-center gap-1 px-3 py-1 rounded-full bg-red-500/20 border border-red-500/40 text-red-300 text-sm">
                     <AlertTriangle className="w-3.5 h-3.5" /> Critical
                   </span>
                 )}
               </div>
-              <p className="text-white/50 text-sm mb-4">ID: {patientData.id} · Registered {patientData.registrationDate}</p>
+              <p className="text-white/50 text-sm mb-4">ID: {patient.id} · Registered {patient.registrationDate}</p>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                 <div className="flex items-center gap-2">
@@ -157,7 +158,7 @@ export const PatientDetail: React.FC = () => {
                   </div>
                   <div>
                     <p className="text-xs text-white/40">Age / Gender</p>
-                    <p className="text-sm font-medium text-white">{patientData.age} yrs · {patientData.gender}</p>
+                    <p className="text-sm font-medium text-white">{patient.age} yrs · {patient.gender}</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -166,7 +167,7 @@ export const PatientDetail: React.FC = () => {
                   </div>
                   <div>
                     <p className="text-xs text-white/40">Blood Group</p>
-                    <p className="text-sm font-medium text-white">{patientData.bloodGroup}</p>
+                    <p className="text-sm font-medium text-white">{patient.bloodGroup}</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -182,7 +183,7 @@ export const PatientDetail: React.FC = () => {
                         className="w-full bg-white/5 border border-white/20 rounded-lg px-2 py-1 text-sm text-white"
                       />
                     ) : (
-                      <p className="text-sm font-medium text-white">{patientData.phone}</p>
+                      <p className="text-sm font-medium text-white">{patient.phone}</p>
                     )}
                   </div>
                 </div>
@@ -199,12 +200,12 @@ export const PatientDetail: React.FC = () => {
                         className="w-full bg-white/5 border border-white/20 rounded-lg px-2 py-1 text-sm text-white"
                       />
                     ) : (
-                      <p className="text-sm font-medium text-white truncate">{patientData.email}</p>
+                      <p className="text-sm font-medium text-white truncate">{patient.email}</p>
                     )}
                   </div>
                 </div>
               </div>
-              <AllergyRow allergies={patientData.allergies} />
+              <AllergyRow allergies={patient.allergies} />
               <div className="mt-4 flex items-center gap-2">
                 <span className="text-xs text-white/40">Status</span>
                 {isEditingContact ? (
@@ -220,8 +221,8 @@ export const PatientDetail: React.FC = () => {
                     ))}
                   </select>
                 ) : (
-                  <GlassBadge variant={patientData.status === 'Critical' ? 'danger' : patientData.status === 'Active' ? 'success' : 'default'}>
-                    {patientData.status}
+                  <GlassBadge variant={patient.status === 'Critical' ? 'danger' : patient.status === 'Active' ? 'success' : 'default'}>
+                    {patient.status}
                   </GlassBadge>
                 )}
                 <GlassButton
@@ -244,9 +245,9 @@ export const PatientDetail: React.FC = () => {
                     onClick={() => {
                       setIsEditingContact(false);
                       setContactDraft({
-                        phone: patientData.phone,
-                        email: patientData.email,
-                        status: patientData.status
+                        phone: patient.phone,
+                        email: patient.email,
+                        status: patient.status
                       });
                     }}
                   >
@@ -257,7 +258,7 @@ export const PatientDetail: React.FC = () => {
             </div>
 
             {/* AI Risk Score */}
-            {patientData.aiRiskScore !== undefined && (
+            {patient.aiRiskScore !== undefined && (
               <div className="flex-shrink-0 w-full md:w-44">
                 <div className="p-4 rounded-2xl bg-white/5 border border-white/10 text-center">
                   <div className="flex items-center justify-center gap-1.5 mb-3">
@@ -265,28 +266,18 @@ export const PatientDetail: React.FC = () => {
                     <span className="text-xs font-medium text-violet-300">AI Risk Score</span>
                     <Sparkles className="w-3 h-3 text-violet-400" />
                   </div>
-                  <div className={`text-4xl font-bold mb-1 ${
-                    patientData.aiRiskScore >= 70 ? 'text-red-400' :
-                    patientData.aiRiskScore >= 40 ? 'text-amber-400' : 'text-emerald-400'
-                  }`}>
-                    {patientData.aiRiskScore}
+                  <div className={`text-4xl font-bold mb-1 ${RISK_TEXT[riskLevel(patient.aiRiskScore)]}`}>
+                    {patient.aiRiskScore}
                     <span className="text-lg text-white/30">/100</span>
                   </div>
                   <div className="h-2 bg-white/10 rounded-full overflow-hidden mb-2">
                     <div
-                      className={`h-full rounded-full transition-all duration-1000 ${
-                        patientData.aiRiskScore >= 70 ? 'bg-gradient-to-r from-red-500 to-rose-400' :
-                        patientData.aiRiskScore >= 40 ? 'bg-gradient-to-r from-amber-500 to-orange-400' :
-                        'bg-gradient-to-r from-emerald-500 to-teal-400'
-                      }`}
-                      style={{ width: `${patientData.aiRiskScore}%` }}
+                      className={`h-full rounded-full transition-all duration-1000 ${RISK_BAR[riskLevel(patient.aiRiskScore)]}`}
+                      style={{ width: `${patient.aiRiskScore}%` }}
                     />
                   </div>
-                  <span className={`text-xs font-medium ${
-                    patientData.aiRiskScore >= 70 ? 'text-red-400' :
-                    patientData.aiRiskScore >= 40 ? 'text-amber-400' : 'text-emerald-400'
-                  }`}>
-                    {patientData.aiRiskScore >= 70 ? 'High Risk' : patientData.aiRiskScore >= 40 ? 'Moderate Risk' : 'Low Risk'}
+                  <span className={`text-xs font-medium ${RISK_TEXT[riskLevel(patient.aiRiskScore)]}`}>
+                    {riskLevel(patient.aiRiskScore)} Risk
                   </span>
                 </div>
               </div>
@@ -362,7 +353,7 @@ export const PatientDetail: React.FC = () => {
         <GlassButton variant="primary" size="sm" onClick={() => navigate(`/patients/${patient.id}/records/new`)}>
           <FileText className="w-4 h-4 mr-1.5" /> Add Record
         </GlassButton>
-        <GlassButton variant="ghost" size="sm" onClick={() => navigate('/appointments/new')}>
+        <GlassButton variant="ghost" size="sm" onClick={() => navigate(`/appointments/new?patient=${patient.id}`)}>
           <CalendarPlus className="w-4 h-4 mr-1.5" /> New Appointment
         </GlassButton>
         <GlassButton variant="ghost" size="sm" onClick={() => navigate(`/patients/${patient.id}/edit`)}>
@@ -374,7 +365,7 @@ export const PatientDetail: React.FC = () => {
       {/* Tab Content */}
       {activeTab === 'overview' && (
         <OverviewTab
-          patient={patientData}
+          patient={patient}
           aiInsight={aiInsight}
           medicalRecords={medicalRecords}
           appointments={patientAppointments}
@@ -402,7 +393,7 @@ export const PatientDetail: React.FC = () => {
       )}
 
       {activeTab === 'appointments' && (
-        <AppointmentsTab appointments={patientAppointments} records={medicalRecords} />
+        <AppointmentsTab patientId={patient.id} appointments={patientAppointments} records={medicalRecords} />
       )}
     </div>
   );
@@ -432,6 +423,8 @@ const OverviewTab: React.FC<{
 }> = ({ patient, aiInsight, medicalRecords, appointments }) => {
   // This patient's drafts, approvable right here — not a list of advice to act on elsewhere.
   const { allActions, draftFor } = useAIActions();
+  const { role } = useSession();
+  const canDraft = !isDemo && DRAFT_ROLES.has(role.id);
   const drafts = allActions.filter(a => a.patientId === patient?.id);
   const [drafting, setDrafting] = useState(false);
   const [draftError, setDraftError] = useState<string | null>(null);
@@ -450,7 +443,8 @@ const OverviewTab: React.FC<{
   const navigate = useNavigate();
   if (!patient) return null;
 
-  const uniqueMeds = [...new Set(medicalRecords.flatMap(r => r.medications))];
+  // Current = what the latest visit left the patient on; older records may be stopped drugs.
+  const uniqueMeds = [...new Set(medicalRecords[0]?.medications ?? [])];
   const conditions = [...new Set(medicalRecords.map(r => r.diagnosis).filter(Boolean))];
   const latestRecord = medicalRecords[0];
   const vitalsSeries = [...medicalRecords].reverse()
@@ -483,7 +477,7 @@ const OverviewTab: React.FC<{
                       {aiInsight.severity}
                     </GlassBadge>
                   )}
-                  {!isDemo && (
+                  {canDraft && (
                     <GlassButton size="sm" variant="default" className={aiInsight ? '' : 'ml-auto'} disabled={drafting} onClick={runDraft}>
                       <Sparkles className="w-3.5 h-3.5" /> {drafting ? 'Drafting…' : drafts.length ? 'Redraft' : 'Draft with AI'}
                     </GlassButton>
@@ -503,7 +497,9 @@ const OverviewTab: React.FC<{
                 )}
                 {draftError && <p role="alert" className="text-sm text-red-400 mb-3">{draftError}</p>}
                 {!isDemo && drafts.length === 0 && !drafting && !draftError && (
-                  <p className="text-sm text-app-muted">No drafts yet. The AI reads this record and drafts the follow-up work for approval.</p>
+                  <p className="text-sm text-app-muted">
+                    {canDraft ? 'No drafts yet. The AI reads this record and drafts the follow-up work for approval.' : 'No drafts yet. A doctor can ask the AI to draft this patient’s follow-up work.'}
+                  </p>
                 )}
                 {drafts.length > 0 && (
                   <>
@@ -645,7 +641,7 @@ const OverviewTab: React.FC<{
             {upcoming.length === 0 ? (
               <div className="text-center py-4">
                 <p className="text-white/40 text-sm mb-3">No upcoming appointments</p>
-                <GlassButton variant="ghost" size="sm" onClick={() => navigate('/appointments/new')}>
+                <GlassButton variant="ghost" size="sm" onClick={() => navigate(`/appointments/new?patient=${patient.id}`)}>
                   <Plus className="w-3.5 h-3.5 mr-1" /> Schedule
                 </GlassButton>
               </div>
@@ -831,15 +827,12 @@ const LabResultsTab: React.FC<{
 };
 
 // ─── Appointments Tab ─────────────────────────────────────────────────────────
-const aptStatusVariant = (status: string) =>
-  status === 'Completed' ? 'success' : status === 'Cancelled' ? 'danger' : status === 'No-Show' ? 'warning' : 'primary';
-const aptStripe = (status: string) =>
-  status === 'Scheduled' ? 'bg-indigo-500' : status === 'Completed' ? 'bg-emerald-500' : status === 'Cancelled' ? 'bg-red-500' : 'bg-amber-500';
 
 const AppointmentsTab: React.FC<{
+  patientId: string;
   appointments: Appointment[];
   records: MedicalRecord[];
-}> = ({ appointments, records }) => {
+}> = ({ patientId, appointments, records }) => {
   const navigate = useNavigate();
   const [openId, setOpenId] = useState<string | null>(null);
 
@@ -848,7 +841,7 @@ const AppointmentsTab: React.FC<{
       <GlassCard className="text-center py-12">
         <Calendar className="w-12 h-12 text-app-subtle opacity-50 mx-auto mb-3" />
         <p className="text-app-muted">No appointments found for this patient</p>
-        <GlassButton variant="primary" size="sm" className="mt-4" onClick={() => navigate('/appointments/new')}>
+        <GlassButton variant="primary" size="sm" className="mt-4" onClick={() => navigate(`/appointments/new?patient=${patientId}`)}>
           <Plus className="w-4 h-4" /> Schedule appointment
         </GlassButton>
       </GlassCard>
@@ -877,7 +870,7 @@ const AppointmentsTab: React.FC<{
               onClick={() => setOpenId(isOpen ? null : apt.id)}
               className="w-full text-left flex items-center gap-3 sm:gap-4 p-4 hover:bg-[var(--surface-2)] transition-colors"
             >
-              <div className={cn('w-1.5 self-stretch rounded-full flex-shrink-0', aptStripe(apt.status))} />
+              <div className={cn('w-1.5 self-stretch rounded-full flex-shrink-0', APPOINTMENT_STATUS[apt.status].stripe)} />
               <div className="flex flex-col items-center justify-center w-12 flex-shrink-0">
                 <span className="text-[10px] font-semibold uppercase text-app-subtle">{d.toLocaleDateString('en-US', { month: 'short' })}</span>
                 <span className="text-xl font-bold text-app leading-none">{d.getDate()}</span>
@@ -885,7 +878,7 @@ const AppointmentsTab: React.FC<{
               <div className="flex-1 min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-semibold text-app">{apt.time}</span>
-                  <GlassBadge variant={aptStatusVariant(apt.status)} size="sm">{apt.status}</GlassBadge>
+                  <GlassBadge variant={APPOINTMENT_STATUS[apt.status].badge} size="sm">{apt.status}</GlassBadge>
                   <span className={cn('inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs',
                     apt.type === 'Video' ? 'bg-violet-500/15 text-violet-300' : apt.type === 'Phone' ? 'bg-cyan-500/15 text-cyan-300' : 'bg-indigo-500/15 text-indigo-300')}>
                     {apt.type === 'Video' ? <Video className="w-3 h-3" /> : apt.type === 'Phone' ? <Phone className="w-3 h-3" /> : <UserRound className="w-3 h-3" />}

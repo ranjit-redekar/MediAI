@@ -61,8 +61,13 @@ export const PatientForm: React.FC<PatientFormProps> = ({
     }
   }, [patient]);
 
+  // Blank means "not recorded". Once allergies are on file, blanking the box must not
+  // quietly erase them; removing them is a deliberate "none known".
+  const erasesAllergies = patient?.allergies !== undefined && !allergyText.trim();
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (erasesAllergies) return;
     onSubmit({ ...formData, allergies: parseAllergies(allergyText) });
   };
 
@@ -125,6 +130,7 @@ export const PatientForm: React.FC<PatientFormProps> = ({
         placeholder="e.g. Penicillin, Sulfa — or “none known”"
         value={allergyText}
         onChange={(e) => setAllergyText(e.target.value)}
+        error={erasesAllergies ? 'Allergies are on file. Type “none known” to record that there are none.' : undefined}
       />
       <GlassInput
         label="Address"

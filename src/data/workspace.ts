@@ -17,14 +17,12 @@ export interface Workspace {
   /** Subdomain the tenant would live on: `acme.mediai.app`. */
   slug: string;
   facilityType: string;
-  teamSize: string;
   planId: string;
   /** Null once the hospital is on a paid plan. */
   trialEndsAt: string | null;
   adminName: string;
   adminEmail: string;
   invites: Invite[];
-  createdAt: string;
 }
 
 export const PLANS = [
@@ -38,13 +36,6 @@ export const FACILITY_TYPES = [
   { value: 'clinic', label: 'Multi-speciality clinic' },
   { value: 'diagnostic', label: 'Diagnostic centre' },
   { value: 'chain', label: 'Hospital group' },
-];
-
-export const TEAM_SIZES = [
-  { value: '1-25', label: '1–25 staff' },
-  { value: '26-150', label: '26–150 staff' },
-  { value: '151-500', label: '151–500 staff' },
-  { value: '500+', label: '500+ staff' },
 ];
 
 /** Roles an administrator can invite — patients sign up through the portal. */
@@ -62,13 +53,11 @@ export const DEMO_WORKSPACE: Workspace = {
   name: 'MediAI General Hospital',
   slug: 'mediai-general',
   facilityType: 'hospital',
-  teamSize: '26-150',
   planId: 'growth',
   trialEndsAt: null,
   adminName: 'Dr. Admin',
   adminEmail: 'admin@mediai.com',
   invites: [],
-  createdAt: '2026-01-05T09:00:00.000Z',
 };
 
 export const getPlan = (id: string) => PLANS.find(p => p.id === id) ?? PLANS[1];

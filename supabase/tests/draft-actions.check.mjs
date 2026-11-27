@@ -72,7 +72,7 @@ try {
   // What the function sent the model.
   const sent = seen.at(-1);
   assert.match(sent.path, /^\/v1\/messages/);
-  assert.equal(sent.headers['x-api-key'], 'stub-key-for-tests');
+  assert.equal(sent.headers['x-api-key'], 'stub', 'the key from the env file in the header comment');
   assert.match(sent.headers['anthropic-beta'], /server-side-fallback-2026-07-01/);
   assert.equal(sent.body.model, 'claude-opus-5-5');
   assert.equal(sent.body.fallbacks, 'default');
@@ -86,13 +86,22 @@ try {
   assert.match(userText, /<patient_record>[\s\S]*Penicillin[\s\S]*<\/patient_record>/);
   assert.equal(userText.split('</patient_record>').length, 2, 'a note cannot close the record tag early');
 
-  // Re-drafting replaces pending drafts but keeps decided ones.
+  // An unreadable answer leaves the queue exactly as it was.
   const med = first.data.drafts.find(d => d.kind === 'medication');
+  reply = { nonsense: true };
+  const garbled = await call(admin, { workspaceId, patient });
+  assert.equal(garbled.error?.context?.status, 502, 'unreadable output is an error');
+  const { data: afterGarble } = await service.from('ai_actions').select('id, status').eq('id', med.id).single();
+  assert.equal(afterGarble.status, 'pending', 'and the pending medication draft survives it');
+
+  // Re-drafting supersedes pending drafts (dismissed and logged, not deleted) and keeps decided ones.
   assert.equal((await admin.rpc('decide_action', { action_id: out.id, decision: 'approved' })).error, null);
   reply = { drafts: [{ kind: 'lab', label: 'Order INR', detail: 'INR today', rationale: 'Warfarin', source: 'AF', confidence: 90, minutes_saved: 6 }] };
   assert.ifError((await call(admin, { workspaceId, patient })).error);
   const { data: now } = await service.from('ai_actions').select('id, kind, status').eq('workspace_id', workspaceId);
-  assert.ok(!now.some(r => r.id === med.id), 'the old pending draft was replaced');
+  assert.ok(now.some(r => r.id === med.id && r.status === 'dismissed'), 'the old pending draft was superseded, not deleted');
+  const { data: superseded } = await service.from('ai_action_log').select('status, detail').eq('action_id', med.id);
+  assert.ok(superseded.some(l => l.status === 'dismissed' && /Superseded/.test(l.detail)), 'and the supersede is logged');
   assert.ok(now.some(r => r.id === out.id && r.status === 'approved'), 'the approved one is kept');
   assert.ok(now.some(r => r.kind === 'lab' && r.status === 'pending'), 'the new draft is there');
 
@@ -102,6 +111,8 @@ try {
   await outsider.auth.signUp({ email: `outsider-${run}@example.com`, password: 'correct-horse-9', options: { data: { workspace_name: `Other ${run}`, workspace_slug: `other-${run}` } } });
   const denied = await call(outsider, { workspaceId, patient });
   assert.equal(denied.error?.context?.status, 403, 'other hospitals cannot draft here');
+  const huge = await call(admin, { workspaceId, patient: { ...patient, signal: 'x'.repeat(40_000) } });
+  assert.equal(huge.error?.context?.status, 413, 'oversized summaries are refused before reaching the model');
 
   // A refusal is reported, not filed.
   const count = (await service.from('ai_actions').select('id').eq('workspace_id', workspaceId)).data.length;

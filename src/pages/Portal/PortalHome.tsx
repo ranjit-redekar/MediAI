@@ -1,19 +1,18 @@
 import React, { useMemo, useState } from 'react';
 import {
-  CalendarDays, Video, MapPin, FlaskConical, Receipt, Pill, Download,
-  ChevronRight, CheckCircle2, AlertCircle, Clock, Sparkles, MessageSquare,
+  CalendarDays, Video, MapPin, FlaskConical, Receipt, Pill,
+  CheckCircle2, AlertCircle, Clock,
 } from 'lucide-react';
 import { GlassCard } from '../../components/ui/GlassCard';
-import { GlassButton } from '../../components/ui/GlassButton';
 import { GlassBadge } from '../../components/ui/GlassBadge';
 import { EmptyState } from '../../components/ui/EmptyState';
-import { useToast } from '../../context/ToastContext';
 import { useSession } from '../../context/SessionContext';
-import { db } from '../../data';
+import { useBilling } from '../../context/BillingContext';
 import { cn } from '../../utils/cn';
 import { useAppointments } from '../../context/AppointmentsContext';
 import { useLab } from '../../context/LabContext';
 import { PORTAL_PATIENT_ID as PATIENT_ID } from '../../data/accessRoles';
+import { usePatients } from '../../context/PatientsContext';
 
 
 type TabId = 'visits' | 'results' | 'bills';
@@ -26,10 +25,9 @@ const TABS: { id: TabId; label: string; icon: React.ReactNode }[] = [
 
 export const PortalHome: React.FC = () => {
   const { role } = useSession();
-  const { toast } = useToast();
   const [tab, setTab] = useState<TabId>('visits');
 
-  const patient = db.patients.find(p => p.id === PATIENT_ID);
+  const patient = usePatients().getPatient(PATIENT_ID);
 
   const { appointments: allAppointments } = useAppointments();
   const appointments = useMemo(() => allAppointments.filter(a => a.patientId === PATIENT_ID), [allAppointments]);
@@ -42,7 +40,8 @@ export const PortalHome: React.FC = () => {
   const past = useMemo(() => appointments.filter(a => a.status !== 'Scheduled'), [appointments]);
   const { tests } = useLab();
   const labs = useMemo(() => tests.filter(t => t.patientId === PATIENT_ID), [tests]);
-  const bills = useMemo(() => db.bills.filter(b => b.patientId === PATIENT_ID), []);
+  const { bills: allBills } = useBilling();
+  const bills = useMemo(() => allBills.filter(b => b.patientId === PATIENT_ID), [allBills]);
   const prescriptions = useMemo(
     () => (patient?.medicalHistory ?? []).flatMap(r => r.medications).slice(0, 4),
     [patient]
@@ -86,23 +85,7 @@ export const PortalHome: React.FC = () => {
               </div>
 
               {next.notes && <p className="text-xs text-app-subtle mt-2.5 italic">{next.notes}</p>}
-            </div>
-
-            <div className="flex sm:flex-col gap-2 flex-shrink-0">
-              {next.type === 'Video' && (
-                <GlassButton
-                  variant="primary"
-                  onClick={() => toast('Video room opening', { description: 'Your clinician will join at the scheduled time.', variant: 'info' })}
-                >
-                  <Video className="w-4 h-4" /> Join call
-                </GlassButton>
-              )}
-              <GlassButton
-                variant="default"
-                onClick={() => toast('Reschedule requested', { description: 'The clinic will confirm a new slot shortly.', variant: 'info' })}
-              >
-                Reschedule
-              </GlassButton>
+              <p className="text-xs text-app-subtle mt-2.5">Need to change this visit? Call the clinic.</p>
             </div>
           </div>
         </GlassCard>
@@ -111,8 +94,7 @@ export const PortalHome: React.FC = () => {
           <EmptyState
             icon={CalendarDays}
             title="No upcoming appointments"
-            description="When your clinic books your next visit, it will appear here with joining details."
-            action={{ label: 'Request an appointment', onClick: () => toast('Request sent', { description: 'The clinic will contact you to confirm a time.' }) }}
+            description="To book a visit, call the clinic. It will appear here once it's booked."
           />
         </GlassCard>
       )}
@@ -153,6 +135,7 @@ export const PortalHome: React.FC = () => {
             <div className="min-w-0">
               <p className="text-xs text-app-subtle">Amount due</p>
               <p className="text-xl font-bold text-app tabular-nums">${outstanding.toFixed(2)}</p>
+              {outstanding > 0 && <p className="text-[11px] text-app-subtle">Pay at the clinic desk</p>}
             </div>
           </div>
         </GlassCard>
@@ -212,7 +195,9 @@ export const PortalHome: React.FC = () => {
                 <EmptyState icon={FlaskConical} title="No results yet" description="Lab results are published here as soon as your clinician releases them." />
               </GlassCard>
             ) : labs.map((test, i) => {
-              const hasCritical = test.results?.some(r => r.status === 'Critical');
+              // Nothing reaches the patient until a clinician has signed the result off.
+              const hidden = test.awaitingReview;
+              const hasCritical = !hidden && test.results?.some(r => r.status === 'Critical');
               return (
                 <GlassCard
                   key={test.id}
@@ -225,12 +210,19 @@ export const PortalHome: React.FC = () => {
                       <p className="font-semibold text-app">{test.testName}</p>
                       <p className="text-sm text-app-muted">Ordered by {test.doctorName} · {test.orderedDate}</p>
                     </div>
-                    <GlassBadge size="sm" variant={test.status === 'Completed' ? 'success' : 'warning'}>
-                      {test.status}
+                    <GlassBadge size="sm" variant={test.status === 'Completed' && !hidden ? 'success' : 'warning'}>
+                      {hidden ? 'With your doctor' : test.status}
                     </GlassBadge>
                   </div>
 
-                  {test.results && test.results.length > 0 && (
+                  {hidden && (
+                    <p className="mt-3 text-sm text-app-muted">Your result is in. {test.doctorName} is reviewing it and it will appear here, with a note, once they have.</p>
+                  )}
+                  {!hidden && test.patientNote && (
+                    <p className="mt-3 text-sm text-app">{test.patientNote}</p>
+                  )}
+
+                  {!hidden && test.results && test.results.length > 0 && (
                     <div className="mt-4 pt-4 border-t border-[var(--border)] space-y-2">
                       {test.results.map((r, idx) => (
                         <div key={idx} className="flex items-center justify-between gap-3 text-sm">
@@ -246,7 +238,9 @@ export const PortalHome: React.FC = () => {
                       {hasCritical && (
                         <p className="text-xs text-amber-300 mt-3 flex items-start gap-1.5">
                           <AlertCircle className="w-3.5 h-3.5 flex-shrink-0 mt-px" />
-                          Your clinician has been notified about a result outside the normal range and will contact you.
+                          {test.criticalCalledAt
+                            ? 'Your clinician has been told about a result outside the normal range and will contact you.'
+                            : 'A result is outside the normal range. Your clinic will contact you about it.'}
                         </p>
                       )}
                     </div>
@@ -278,24 +272,6 @@ export const PortalHome: React.FC = () => {
                     >
                       {bill.status}
                     </GlassBadge>
-                    {bill.status === 'Paid' ? (
-                      <GlassButton
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => toast('Receipt downloaded', { description: `${bill.id}.pdf saved (demo).` })}
-                        aria-label={`Download receipt ${bill.id}`}
-                      >
-                        <Download className="w-4 h-4" />
-                      </GlassButton>
-                    ) : (
-                      <GlassButton
-                        variant="primary"
-                        size="sm"
-                        onClick={() => toast('Payment page opening', { description: `Paying $${bill.total.toFixed(2)} for ${bill.id} (demo).`, variant: 'info' })}
-                      >
-                        Pay now
-                      </GlassButton>
-                    )}
                   </div>
                 </div>
               </GlassCard>
@@ -303,29 +279,6 @@ export const PortalHome: React.FC = () => {
           </div>
         )}
       </div>
-
-      {/* The patient-side equivalent of the staff copilot */}
-      <GlassCard hover={false} className="reveal">
-        <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-          <div className="w-10 h-10 rounded-xl bg-violet-500/15 flex items-center justify-center flex-shrink-0">
-            <Sparkles className="w-5 h-5 text-violet-400" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="font-semibold text-app">Have a question about your care?</p>
-            <p className="text-sm text-app-muted mt-0.5">
-              Send a message to your care team — answers usually arrive within a working day.
-            </p>
-          </div>
-          <GlassButton
-            variant="default"
-            className="flex-shrink-0"
-            onClick={() => toast('Message sent', { description: 'Your care team will reply here shortly.', variant: 'ai' })}
-          >
-            <MessageSquare className="w-4 h-4" /> Message care team
-            <ChevronRight className="w-3.5 h-3.5" />
-          </GlassButton>
-        </div>
-      </GlassCard>
     </div>
   );
 };

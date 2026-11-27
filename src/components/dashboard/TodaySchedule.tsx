@@ -10,8 +10,7 @@ import { EmptyState } from '../ui/EmptyState';
 import { useAppointments } from '../../context/AppointmentsContext';
 import { useSession } from '../../context/SessionContext';
 import { useJourney } from '../../context/JourneyContext';
-import { useToast } from '../../context/ToastContext';
-import { db } from '../../data';
+import { usePatients } from '../../context/PatientsContext';
 import { cn } from '../../utils/cn';
 import type { Appointment } from '../../types';
 import { todayKey } from '../../utils/date';
@@ -36,9 +35,9 @@ const STATUS_STYLE: Record<Appointment['status'], { tint: string; label: string;
 export const TodaySchedule: React.FC = () => {
   const { appointments } = useAppointments();
   const { role } = useSession();
-  const { toast } = useToast();
   const navigate = useNavigate();
   const { visits, checkIn, sendToDoctor } = useJourney();
+  const { patients } = usePatients();
 
   const today = todayKey();
 
@@ -64,13 +63,16 @@ export const TodaySchedule: React.FC = () => {
    * opens it there, so the dashboard and the board are one state, not two.
    */
   const start = (apt: Appointment) => {
-    if (apt.type === 'Video') {
-      toast('Joining video visit', { description: `${apt.patientName} · ${apt.time}`, variant: 'info' });
+    // Phone visits never reach the board, so starting one is placing the call.
+    if (apt.type === 'Phone') {
+      const phone = patients.find(p => p.id === apt.patientId)?.phone;
+      if (phone) window.location.href = `tel:${phone.replace(/[^\d+]/g, '')}`;
       return;
     }
     const visitId = `V-${apt.id}`;
     const visit = visits.find(v => v.id === visitId);
-    if (visit && visit.stage !== 'Consultation') {
+    // Only a visit that hasn't reached the doctor moves forward; a finished one is just opened.
+    if (visit && (visit.stage === 'Scheduled' || visit.stage === 'Reception')) {
       checkIn(visitId);
       sendToDoctor(visitId, { id: apt.doctorId, name: apt.doctorName, specialty: apt.specialty });
     }
@@ -115,7 +117,7 @@ export const TodaySchedule: React.FC = () => {
             const TypeIcon = TYPE_ICON[apt.type] ?? UserRound;
             const status = STATUS_STYLE[apt.status];
             const isNext = nextUp?.id === apt.id;
-            const patient = db.patients.find(p => p.id === apt.patientId);
+            const patient = patients.find(p => p.id === apt.patientId);
 
             return (
               <div
@@ -156,15 +158,16 @@ export const TodaySchedule: React.FC = () => {
                   </div>
                 </button>
 
-                {apt.status === 'Scheduled' && canConsult ? (
+                {/* ponytail: no video integration yet, so video visits get no button rather than a fake "Join". */}
+                {apt.status === 'Scheduled' && canConsult && apt.type !== 'Video' ? (
                   <GlassButton
                     variant={isNext ? 'primary' : 'default'}
                     size="sm"
                     className="flex-shrink-0 h-8 px-2.5"
                     onClick={() => start(apt)}
                   >
-                    {apt.type === 'Video'
-                      ? <><Video className="w-3 h-3" /> Join</>
+                    {apt.type === 'Phone'
+                      ? <><Phone className="w-3 h-3" /> Call</>
                       : <><Play className="w-3 h-3" /> Start</>}
                   </GlassButton>
                 ) : (

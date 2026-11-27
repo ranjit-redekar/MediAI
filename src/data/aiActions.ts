@@ -1,10 +1,11 @@
 import { doctors } from './doctors';
-import { toDateKey } from '../utils/date';
+import { fromDateKey, toDateKey } from '../utils/date';
 import { matchTest } from './labCatalog';
 import { patients } from './patients';
 import { aiInsights } from './aiMockData';
 import { medicines, stockStatus, daysUntilExpiry, targetStockOf } from './pharmacy';
 import type { AIAction, AIActionKind } from '../types/aiActions';
+import type { Medicine } from '../types';
 
 /**
  * Turns a free-text AI recommendation into a concrete, pre-filled action.
@@ -41,6 +42,13 @@ function findDoctorFor(text: string) {
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
+/** "Mon, 30 Nov" — how a drafted date reads in the action's detail. */
+export const dateLabel = (date: string) =>
+  fromDateKey(date).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+
+/** "Mon, 30 Nov, 09:30" — editing a draft swaps this text, so it must match exactly. */
+export const slotLabel = (date: string, time: string) => `${dateLabel(date)}, ${time}`;
+
 /**
  * Next working slot for a doctor at least `withinHours` from now, honouring the
  * days they actually work. Returns a display string and the reason it was picked.
@@ -66,13 +74,9 @@ function nextSlot(doctorId: string, withinHours: number, seed: number) {
   const hour = startHour + (seed % 5);
   const minute = seed % 2 === 0 ? '00' : '30';
 
-  const dateLabel = candidate.toLocaleDateString(undefined, {
-    weekday: 'short', day: 'numeric', month: 'short',
-  });
-
   const time = `${String(hour).padStart(2, '0')}:${minute}`;
   return {
-    display: `${dateLabel}, ${time}`,
+    display: slotLabel(toDateKey(candidate), time),
     dayName: DAY_NAMES[candidate.getDay()],
     date: toDateKey(candidate),
     time,
@@ -182,17 +186,25 @@ function buildRationale(
  * Pharmacy work drafted from stock state: pull expired batches before they are
  * dispensed, and top up anything low or out. Administrative, so batch-approvable.
  */
-function buildStockActions(): AIAction[] {
+/**
+ * A stock draft belongs to one batch: a delivery brings a new expiry and so a
+ * new draft, and a decision on the old batch never hides the next shortage.
+ */
+export const stockDraftId = (m: Medicine, op: 'quarantine' | 'reorder') => `STOCK-${m.id}-${op}-${m.expiryDate}`;
+
+/** Built from whatever stock is on hand now — pass the live list, not the seed. */
+export function buildStockActions(stock: Medicine[] = medicines): AIAction[] {
   // Quarantines lead: an expired batch is a dispensing risk, a low shelf is not.
   const quarantines: AIAction[] = [];
   const reorders: AIAction[] = [];
-  for (const m of medicines) {
+  for (const m of stock) {
     const status = stockStatus(m);
     const base = { insightId: 'stock', patientId: '', patientName: 'Pharmacy stock', kind: 'stock' as const, confidence: 99, requiresClinician: false };
     if (status === 'Expired') {
       quarantines.push({
         ...base,
-        id: `STOCK-${m.id}-quarantine`,
+        id: stockDraftId(m, 'quarantine'),
+        stockItem: { medicineId: m.id, op: 'quarantine' },
         label: 'Quarantine expired batch',
         detail: `${m.name} · ${m.stock} units · expired ${-daysUntilExpiry(m)} days ago · pull from dispensing and log for disposal`,
         rationale: 'Expired stock on an active shelf can be dispensed by mistake. Quarantining it is reversible; dispensing it is not.',
@@ -204,7 +216,8 @@ function buildStockActions(): AIAction[] {
       const units = targetStockOf(m) - (status === 'Expired' ? 0 : m.stock);
       reorders.push({
         ...base,
-        id: `STOCK-${m.id}-reorder`,
+        id: stockDraftId(m, 'reorder'),
+        stockItem: { medicineId: m.id, op: 'reorder' },
         label: 'Reorder from supplier',
         detail: `${m.name} · ${units} units from ${m.manufacturer} · ≈$${(units * m.unitPrice).toLocaleString()}`,
         rationale: `Tops the shelf back up to its ${targetStockOf(m)}-unit target at the last unit price on file.`,
@@ -216,8 +229,13 @@ function buildStockActions(): AIAction[] {
   return [...quarantines, ...reorders];
 }
 
-/** All actions the AI has drafted across every open insight, plus stock work. */
+/** All actions the AI has drafted across every open insight, plus stock work from the seed. */
 export function buildAIActions(): AIAction[] {
+  return [...buildPatientActions(), ...buildStockActions()];
+}
+
+/** Drafts from patient insights only; stock drafts follow live inventory instead. */
+export function buildPatientActions(): AIAction[] {
   const actions: AIAction[] = [];
 
   aiInsights.forEach((insight, insightIndex) => {
@@ -255,5 +273,5 @@ export function buildAIActions(): AIAction[] {
     });
   });
 
-  return [...actions, ...buildStockActions()];
+  return actions;
 }

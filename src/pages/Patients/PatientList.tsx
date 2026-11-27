@@ -12,13 +12,15 @@ import { SortableHeader, TableHeader, useSort } from '../../components/ui/DataTa
 import { usePatients } from '../../context/PatientsContext';
 import { useToast } from '../../context/ToastContext';
 import type { Patient } from '../../types';
+import { RISK_BAR, RISK_TEXT, riskLevel } from '../../utils/status';
 import { cn } from '../../utils/cn';
 
 const RiskMeter: React.FC<{ score?: number }> = ({ score }) => {
   if (score === undefined) return <span className="text-app-subtle text-sm">—</span>;
-  const bar = score >= 70 ? 'bg-red-500' : score >= 40 ? 'bg-amber-500' : 'bg-emerald-500';
-  const text = score >= 70 ? 'text-red-400' : score >= 40 ? 'text-amber-400' : 'text-emerald-400';
-  const label = score >= 70 ? 'High' : score >= 40 ? 'Med' : 'Low';
+  const level = riskLevel(score);
+  const bar = RISK_BAR[level];
+  const text = RISK_TEXT[level];
+  const label = level === 'Moderate' ? 'Med' : level;
   return (
     <div className="flex flex-col gap-1 min-w-[80px]">
       <span className={cn('text-xs font-semibold', text)}>{label} · {score}</span>
@@ -98,7 +100,7 @@ export const PatientList: React.FC = () => {
         subtitle="Manage patient records and review AI risk scoring"
         actions={
           <>
-            <GlassButton variant="ghost" onClick={() => navigate('/ai-insights')}>
+            <GlassButton variant="ghost" onClick={() => navigate('/approvals')}>
               <Brain className="w-4 h-4" /> AI triage
             </GlassButton>
             <GlassButton variant="primary" onClick={() => navigate('/patients/new')}>

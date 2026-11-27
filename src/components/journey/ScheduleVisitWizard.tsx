@@ -20,11 +20,10 @@ import { GlassButton } from '../ui/GlassButton';
 import { GlassSelect } from '../ui/GlassSelect';
 import { useJourney } from '../../context/JourneyContext';
 import { clockNow } from '../../data/demoToday';
-import { db } from '../../data';
 import { cn } from '../../utils/cn';
 import type { Patient } from '../../types';
-import { todayKey } from '../../utils/date';
 import { avatarFor } from '../../utils/avatar';
+import { usePatients } from '../../context/PatientsContext';
 
 interface ScheduleVisitWizardProps {
   open: boolean;
@@ -45,10 +44,8 @@ const emptyNewPatient = {
 };
 
 
-function registerPatient(input: typeof emptyNewPatient): Patient {
-  const id = 'P' + String(db.patients.length + 1).padStart(3, '0');
-  const patient: Patient = {
-    id,
+/** The fields a walk-in registration fills; the patients context assigns id, dates and avatar. */
+const newPatientRecord = (input: typeof emptyNewPatient): Partial<Patient> => ({
     name: input.name.trim(),
     age: Number(input.age) || 0,
     gender: input.gender,
@@ -56,18 +53,13 @@ function registerPatient(input: typeof emptyNewPatient): Patient {
     phone: input.phone.trim(),
     email: input.email.trim() || `${input.name.trim().toLowerCase().replace(/\s+/g, '.')}@email.com`,
     address: '—',
-    registrationDate: todayKey(),
-    lastVisit: todayKey(),
     status: 'Active',
-    avatar: avatarFor(input.name.trim(), input.gender),
     medicalHistory: []
-  };
-  db.patients.push(patient);
-  return patient;
-}
+});
 
 export const ScheduleVisitWizard: React.FC<ScheduleVisitWizardProps> = ({ open, onClose }) => {
   const { addWalkIn } = useJourney();
+  const { patients, addPatient } = usePatients();
   const [step, setStep] = React.useState(0);
   const [mode, setMode] = React.useState<Mode | null>(null);
 
@@ -103,12 +95,12 @@ export const ScheduleVisitWizard: React.FC<ScheduleVisitWizardProps> = ({ open, 
   const filteredPatients = React.useMemo(() => {
     const q = search.trim().toLowerCase();
     const list = q
-      ? db.patients.filter(p => p.name.toLowerCase().includes(q) || p.id.toLowerCase().includes(q) || p.phone.includes(q))
-      : db.patients;
+      ? patients.filter(p => p.name.toLowerCase().includes(q) || p.id.toLowerCase().includes(q) || p.phone.includes(q))
+      : patients;
     return list.slice(0, 6);
-  }, [search]);
+  }, [search, patients]);
 
-  const selectedPatient = db.patients.find(p => p.id === selectedPatientId);
+  const selectedPatient = patients.find(p => p.id === selectedPatientId);
 
   // ---- step validation ----
   const newPatientValid = newPatient.name.trim().length > 1 && Number(newPatient.age) > 0 && newPatient.phone.trim().length >= 6;
@@ -117,7 +109,7 @@ export const ScheduleVisitWizard: React.FC<ScheduleVisitWizardProps> = ({ open, 
   const summaryName = mode === 'new' ? newPatient.name.trim() : selectedPatient?.name ?? '';
 
   const confirm = () => {
-    const patient = mode === 'new' ? registerPatient(newPatient) : selectedPatient;
+    const patient = mode === 'new' ? addPatient(newPatientRecord(newPatient)) : selectedPatient;
     if (!patient) return;
     // Walk-ins are already here: arrival time is stamped as they're added.
     addWalkIn({

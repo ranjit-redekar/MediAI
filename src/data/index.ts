@@ -5,10 +5,7 @@ import { bills } from './billing';
 import { medicines } from './pharmacy';
 import { labTests } from './laboratory';
 import { 
-  aiInsights, 
-  dashboardStats, 
-  revenueChartData, 
-  patientDemographics
+  aiInsights
 } from './aiMockData';
 
 export { patients } from './patients';
@@ -18,10 +15,7 @@ export { bills } from './billing';
 export { medicines } from './pharmacy';
 export { labTests } from './laboratory';
 export { 
-  aiInsights, 
-  dashboardStats, 
-  revenueChartData, 
-  patientDemographics
+  aiInsights
 } from './aiMockData';
 
 // Export all data as a single object for easy access
@@ -32,8 +26,5 @@ export const db = {
   bills,
   medicines,
   labTests,
-  aiInsights,
-  dashboardStats,
-  revenueChartData,
-  patientDemographics
+  aiInsights
 };

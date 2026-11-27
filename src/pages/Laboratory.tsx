@@ -300,8 +300,8 @@ export const Laboratory: React.FC = () => {
           enterResults(entering.id, values);
           const def = testDefinition(entering.testName)!;
           const critical = def.params.some(p => flagValue(p, values[p.name]) === 'Critical');
-          toast(critical ? 'Critical value — call it through now' : 'Results released', {
-            description: `${entering.patientName} · ${entering.testName}`,
+          toast(critical ? 'Critical value — call it through now' : 'Results entered', {
+            description: `${entering.patientName} · ${entering.testName} · the patient sees it once ${entering.doctorName} signs it off`,
             variant: critical ? 'warning' : 'success',
           });
           setEntering(null);
@@ -351,7 +351,7 @@ const ResultEntryModal: React.FC<{ test: LabTest | null; onClose: () => void; on
       footer={
         <div className="flex justify-end gap-2">
           <GlassButton variant="ghost" onClick={close}>Cancel</GlassButton>
-          <GlassButton variant="primary" disabled={!complete} onClick={() => { onSave(parsed as Record<string, number>); setValues({}); }}>Release results</GlassButton>
+          <GlassButton variant="primary" disabled={!complete} onClick={() => { onSave(parsed as Record<string, number>); setValues({}); }}>Save results</GlassButton>
         </div>
       }
     >

@@ -1,6 +1,6 @@
 import {
   LayoutDashboard, Users, UserRound, Calendar, Route, UserCog, CreditCard,
-  Pill, FlaskConical, FileText, Settings, Brain,
+  Pill, FlaskConical, Settings,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -9,7 +9,6 @@ export interface NavItem {
   label: string;
   icon: LucideIcon;
   path: string;
-  isAI?: boolean;
 }
 
 export const clinicalNav: NavItem[] = [
@@ -19,15 +18,13 @@ export const clinicalNav: NavItem[] = [
   // Two screens, two jobs: Today runs the day in the building; Appointments books it.
   { id: 'journey', label: 'Today', icon: Route, path: '/journey' },
   { id: 'appointments', label: 'Appointments', icon: Calendar, path: '/appointments' },
-  { id: 'ai-insights', label: 'AI Insights', icon: Brain, path: '/ai-insights', isAI: true },
 ];
 
 export const operationalNav: NavItem[] = [
-  { id: 'staff', label: 'Staff Management', icon: UserCog, path: '/staff' },
+  { id: 'staff', label: 'Team', icon: UserCog, path: '/staff' },
   { id: 'billing', label: 'Billing', icon: CreditCard, path: '/billing' },
   { id: 'pharmacy', label: 'Pharmacy', icon: Pill, path: '/pharmacy' },
   { id: 'laboratory', label: 'Laboratory', icon: FlaskConical, path: '/laboratory' },
-  { id: 'reports', label: 'Reports', icon: FileText, path: '/reports' },
   { id: 'settings', label: 'Settings', icon: Settings, path: '/settings' },
 ];
 

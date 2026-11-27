@@ -33,7 +33,7 @@ const b2 = await signUpHospital('Alpha Twin', `alpha-${run}`); // same slug as A
 // Trigger created workspace + admin membership + only the non-blank invite, lowercased.
 const { data: aMember } = await a.from('workspace_members').select('role, workspace:workspaces(id, slug, plan_id, trial_ends_at)').single();
 assert.equal(aMember.role, 'admin');
-assert.equal(aMember.workspace.plan_id, 'starter');
+assert.equal(aMember.workspace.plan_id, 'growth', 'the plan comes from the database, not the sign-up form');
 assert.ok(new Date(aMember.workspace.trial_ends_at) > new Date(), 'trial set by the database');
 const { data: aInvites } = await a.from('invites').select('email, role');
 assert.deepEqual(aInvites, [{ email: 'nurse@alpha.test', role: 'nurse' }]);
@@ -162,14 +162,33 @@ const signed = await decide(doc, med.id, 'approved');
 assert.ifError(signed.error);
 assert.equal(signed.data.decided_by_name, 'Dr Doc');
 
+// A decided draft stays decided: nobody re-decides it, and only the decider can undo, shortly after.
+assert.equal((await decide(doc, outreach.id, 'dismissed')).error?.code, 'P0001', 'cannot flip an approved draft');
+assert.equal((await decide(doc, outreach.id, 'pending')).error?.code, '42501', 'cannot undo someone else\'s decision');
+psql(`update public.ai_actions set decided_at = now() - interval '11 minutes' where id = '${stock.id}';`);
+assert.equal((await decide(joiner, stock.id, 'pending')).error?.code, '42501', 'undo window has passed');
+
 // Undo returns it to pending and clears the decider; the log keeps every step.
 const undone = await decide(a, outreach.id, 'pending');
 assert.equal(undone.data.status, 'pending');
 assert.equal(undone.data.decided_by, null);
 const { data: log } = await a.from('ai_action_log').select('status, actor_role, actor_name').eq('action_id', outreach.id).order('id');
 assert.deepEqual(log.map(l => [l.status, l.actor_role]), [['approved', 'admin'], ['pending', 'admin']]);
-assert.ok((await a.from('ai_action_log').delete().eq('action_id', outreach.id)).error || true);
+assert.equal((await decide(a, outreach.id, 'pending')).error?.code, 'P0001', 'a pending draft has nothing to undo');
+// Whatever the delete call answers, the rows must survive it.
+await a.from('ai_action_log').delete().eq('action_id', outreach.id);
 assert.equal((await a.from('ai_action_log').select('id').eq('action_id', outreach.id)).data.length, 2, 'the log cannot be deleted');
+
+// Offboarding: only an admin removes access, never their own, and it takes effect at once.
+const removeMember = (c, id) => c.rpc('remove_member', { ws: alphaId, member_id: id });
+assert.equal((await removeMember(doc, joinData.user.id)).error?.code, '42501', 'doctors cannot remove people');
+assert.equal((await removeMember(b, joinData.user.id)).error?.code, '42501', 'other hospitals cannot remove people');
+const { data: { user: aUser } } = await a.auth.getUser();
+assert.equal((await removeMember(a, aUser.id)).error?.code, '42501', 'admins cannot lock themselves out');
+assert.equal((await removeMember(a, joinData.user.id)).data, 1);
+assert.deepEqual((await joiner.from('workspace_members').select('*')).data, [], 'removed member sees no one');
+assert.deepEqual((await joiner.from('ai_actions').select('id')).data, [], 'removed member reads no drafts');
+assert.equal((await decide(joiner, stock.id, 'dismissed')).error?.code, 'P0002', 'removed member decides nothing');
 
 // The database's role rules match the app's role table (src/data/accessRoles.ts).
 const { createServer } = await import('vite');
