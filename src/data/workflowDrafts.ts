@@ -55,6 +55,8 @@ export function buildRecordDrafts(visits: Visit[], patients: Patient[], today: s
       diagnosis: consults.map(c => c.diagnosis.trim()).join('; '),
       symptoms: v.symptoms,
       medications,
+      // The nurse's triage readings, so nobody copies them over by hand.
+      ...(v.vitals && { vitals: { bloodPressure: v.vitals.bloodPressure, heartRate: v.vitals.heartRate, temperature: v.vitals.temperature, oxygenSaturation: v.vitals.oxygenSaturation, weight: v.vitals.weight } }),
       doctorId: last.doctorId,
       notes: consults.map(c => c.notes.trim()).filter(Boolean).join('\n') || v.reason,
       visitType: /follow|review/i.test(v.reason) ? 'Follow-up' : 'Routine',
@@ -63,7 +65,7 @@ export function buildRecordDrafts(visits: Visit[], patients: Patient[], today: s
       id: `RECORD-${v.id}`, insightId: 'visit', patientId: v.patientId, patientName: v.patientName,
       kind: 'record', label: 'Sign visit record',
       detail: `${record.diagnosis} · ${medications.length ? `Rx: ${medications.join(', ')}` : 'no medicines'} · ${last.doctorName}`,
-      rationale: 'Filled in from the consultation: diagnosis, notes and the prescription as given. Signing files it on the patient\'s record — nobody re-types it.',
+      rationale: 'Filled in from the consultation: diagnosis, notes, the prescription as given and the triage vitals. Signing files it on the patient\'s record — nobody re-types it.',
       source: `Visit finished: ${v.reason}`,
       confidence: 95, minutesSaved: 6, requiresClinician: true, record,
     }];

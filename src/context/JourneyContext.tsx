@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import type { Consultation, PrescribedMedicine, Visit } from '../types/journey';
+import type { VitalSigns } from '../types';
 import { initialVisits, mergeWithBook } from '../data/journeyMock';
 import { useAppointments } from './AppointmentsContext';
 import { usePatients } from './PatientsContext';
@@ -28,6 +29,8 @@ interface JourneyContextValue {
   /** A walk-in is already here: they join straight at Reception. */
   addWalkIn: (input: NewVisitInput) => void;
   checkIn: (visitId: string) => void;
+  /** Triage readings; taking them again replaces the last set. */
+  recordVitals: (visitId: string, vitals: VitalSigns, takenBy: string) => void;
   sendToDoctor: (visitId: string, doctor: DoctorRef) => void;
   updateConsultation: (visitId: string, consultationId: string, fields: Partial<Consultation>) => void;
   referToDoctor: (visitId: string, doctor: DoctorRef) => void;
@@ -79,6 +82,10 @@ export const JourneyProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const checkIn = useCallback((visitId: string) => {
     patch(visitId, v => ({ ...v, stage: 'Reception', ...(v.arrivedAt ? {} : stamp()) }));
+  }, [patch]);
+
+  const recordVitals = useCallback((visitId: string, vitals: VitalSigns, takenBy: string) => {
+    patch(visitId, v => ({ ...v, vitals: { ...vitals, takenAt: stamp().checkedInAt, takenBy } }));
   }, [patch]);
 
   const sendToDoctor = useCallback((visitId: string, doctor: DoctorRef) => {
@@ -185,6 +192,7 @@ export const JourneyProvider: React.FC<{ children: React.ReactNode }> = ({ child
     visits,
     addWalkIn,
     checkIn,
+    recordVitals,
     sendToDoctor,
     updateConsultation,
     referToDoctor,
@@ -195,7 +203,7 @@ export const JourneyProvider: React.FC<{ children: React.ReactNode }> = ({ child
     returnToDoctor,
     finishVisit,
     markNoShow,
-  }), [visits, addWalkIn, checkIn, sendToDoctor, updateConsultation, referToDoctor, addPrescriptionItem, removePrescriptionItem, sendToPharmacy, dispenseMedicine, returnToDoctor, finishVisit, markNoShow]);
+  }), [visits, addWalkIn, checkIn, recordVitals, sendToDoctor, updateConsultation, referToDoctor, addPrescriptionItem, removePrescriptionItem, sendToPharmacy, dispenseMedicine, returnToDoctor, finishVisit, markNoShow]);
 
   return <JourneyContext.Provider value={value}>{children}</JourneyContext.Provider>;
 };

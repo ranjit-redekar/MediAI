@@ -18,6 +18,7 @@ import {
   Bot,
   UserPlus,
   UserX,
+  HeartPulse,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { GlassButton } from '../components/ui/GlassButton';
@@ -36,6 +37,7 @@ import { allergyConflict, isPregnant, pregnancyConflict } from '../../supabase/f
 import { todayKey } from '../utils/date';
 import { stockStatus } from '../data/pharmacy';
 import { clockNow } from '../data/demoToday';
+import { parseVitals, vitalFlags, type VitalsForm } from '../data/vitals';
 import { AllergyRow } from '../components/patients/AllergyRow';
 import { cn } from '../utils/cn';
 import type { JourneyStage, MedicineSuggestion, Visit } from '../types/journey';
@@ -318,6 +320,8 @@ const DrawerBody: React.FC<{ visit: Visit; onClose: () => void }> = ({ visit, on
         )}
       </div>
 
+      <VitalsPanel visit={visit} />
+
       {/* Stage-specific actions — only for the role that does this step */}
       <div className="p-5">
         {visit.stage !== 'Completed' && !STAGE_OWNERS[visit.stage].roles.includes(role.id) ? (
@@ -349,6 +353,104 @@ const MOBILE_ORDER: Record<JourneyStage, string> = {
   Pharmacy: 'order-3 xl:order-none',
   Scheduled: 'order-4 xl:order-none',
   Completed: 'order-5 xl:order-none',
+};
+
+// --- Vitals ----------------------------------------------------------------
+
+/** Who takes triage readings. Reception books and assigns; it doesn't take a pulse. */
+const VITALS_ROLES: RoleId[] = ['nurse', 'doctor', 'assistant-doctor'];
+const VITAL_FIELDS: { key: keyof VitalsForm; label: string; placeholder: string; unit: string }[] = [
+  { key: 'bloodPressure', label: 'BP', placeholder: '120/80', unit: 'mmHg' },
+  { key: 'heartRate', label: 'Pulse', placeholder: '72', unit: 'bpm' },
+  { key: 'temperature', label: 'Temp', placeholder: '98.6', unit: '°F' },
+  { key: 'oxygenSaturation', label: 'SpO₂', placeholder: '98', unit: '%' },
+  { key: 'weight', label: 'Weight', placeholder: '70', unit: 'kg' },
+];
+const EMPTY_VITALS: VitalsForm = { bloodPressure: '', heartRate: '', temperature: '', oxygenSaturation: '', weight: '' };
+
+/**
+ * Triage readings on the visit: taken while the patient waits, in front of the
+ * doctor when the consult starts, and filed with the visit record.
+ */
+const VitalsPanel: React.FC<{ visit: Visit }> = ({ visit }) => {
+  const { role } = useSession();
+  const { recordVitals } = useJourney();
+  const v = visit.vitals;
+  const canRecord = VITALS_ROLES.includes(role.id) && (visit.stage === 'Reception' || visit.stage === 'Consultation');
+  const [editing, setEditing] = React.useState(false);
+  const [form, setForm] = React.useState<VitalsForm>(EMPTY_VITALS);
+  const [error, setError] = React.useState<string | null>(null);
+  if (!v && !canRecord && visit.stage !== 'Reception' && visit.stage !== 'Consultation') return null;
+
+  const open = () => {
+    setForm(v ? Object.fromEntries(VITAL_FIELDS.map(f => [f.key, v[f.key]?.toString() ?? ''])) as VitalsForm : EMPTY_VITALS);
+    setError(null);
+    setEditing(true);
+  };
+  const save = (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsed = parseVitals(form);
+    if ('error' in parsed) return setError(parsed.error);
+    recordVitals(visit.id, parsed.vitals, role.demoUser.name);
+    setEditing(false);
+  };
+  const flags = v ? vitalFlags(v) : [];
+
+  return (
+    <div className="px-5 py-4 border-b border-white/10">
+      <div className="flex items-center justify-between gap-2 mb-2">
+        <p className="text-xs uppercase tracking-wide text-white/40 flex items-center gap-1.5">
+          <HeartPulse className="w-3.5 h-3.5" /> Vitals
+        </p>
+        {v && !editing && <span className="text-[11px] text-app-subtle">{v.takenAt} · {v.takenBy}</span>}
+      </div>
+
+      {editing ? (
+        <form onSubmit={save} noValidate>
+          <div className="grid grid-cols-3 gap-2">
+            {VITAL_FIELDS.map((f, i) => (
+              <label key={f.key} className="block">
+                <span className="block text-[11px] text-app-muted mb-1">{f.label} <span className="text-app-subtle">{f.unit}</span></span>
+                <input
+                  value={form[f.key]}
+                  onChange={e => { setForm(prev => ({ ...prev, [f.key]: e.target.value })); setError(null); }}
+                  placeholder={f.placeholder}
+                  inputMode={f.key === 'bloodPressure' ? 'text' : 'decimal'}
+                  autoFocus={i === 0}
+                  className="w-full h-9 px-2.5 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] text-sm text-app placeholder:text-app-subtle focus-ring"
+                />
+              </label>
+            ))}
+          </div>
+          {error && <p role="alert" className="mt-2 text-xs font-semibold text-red-400">{error}</p>}
+          <div className="flex gap-2 mt-3">
+            <GlassButton type="submit" variant="primary" size="sm" className="flex-1">Save vitals</GlassButton>
+            <GlassButton type="button" variant="ghost" size="sm" onClick={() => setEditing(false)}>Cancel</GlassButton>
+          </div>
+        </form>
+      ) : v ? (
+        <>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-white">
+            {VITAL_FIELDS.filter(f => v[f.key] !== undefined).map(f => (
+              <span key={f.key}><span className="text-app-subtle text-xs">{f.label}</span> {v[f.key]}<span className="text-app-subtle text-xs"> {f.unit}</span></span>
+            ))}
+          </div>
+          {flags.length > 0 && (
+            <ul role="alert" className="mt-2 px-3 py-2 rounded-lg border border-amber-500/40 bg-amber-500/10 text-xs font-semibold text-app space-y-0.5">
+              {flags.map(f => <li key={f} className="flex items-center gap-1.5"><AlertTriangle className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" />{f}</li>)}
+            </ul>
+          )}
+          {canRecord && <button onClick={open} className="mt-2 text-xs font-medium text-primary-light hover:underline focus-ring rounded">Retake</button>}
+        </>
+      ) : canRecord ? (
+        <GlassButton variant="default" size="sm" onClick={open} className="w-full">
+          <HeartPulse className="w-3.5 h-3.5" /> Take vitals
+        </GlassButton>
+      ) : (
+        <p className="text-sm text-app-muted">Not taken yet.</p>
+      )}
+    </div>
+  );
 };
 
 // --- Stage panels ----------------------------------------------------------

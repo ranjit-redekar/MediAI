@@ -13,6 +13,7 @@ try {
   const { initialVisits, recommendMedicines } = await load('/src/data/journeyMock.ts');
   const { allergyConflict } = await load('/supabase/functions/_shared/drugSafety.ts');
   const { appointments } = await load('/src/data/appointments.ts');
+  const { parseVitals, vitalFlags } = await load('/src/data/vitals.ts');
   const { shiftDemoDates, todayKey, addDays } = await load('/src/utils/date.ts');
 
   // 1. Clinical drafts are signable only by doctors (medication) and assistant doctors (monitoring).
@@ -266,6 +267,17 @@ try {
     const all = [...W.buildReassignDrafts(A, left, [busiest], today, plan), ...W.buildFollowUpDrafts(P, A, left, today, plan), ...W.buildNoShowDrafts(notRebooked, left, today, plan)];
     const keys = all.map(a => `${a.booking.doctorId} ${a.booking.date} ${a.booking.time}`);
     assert.equal(new Set(keys).size, keys.length, 'no double-booked drafts');
+  }
+
+  // Vitals: a typo is refused, not filed; dangerous readings are always flagged.
+  const blank = { bloodPressure: '', heartRate: '', temperature: '', oxygenSaturation: '', weight: '' };
+  assert.ok('error' in parseVitals({ ...blank, temperature: '984' }), 'a temperature typo is refused');
+  assert.ok('error' in parseVitals({ ...blank, bloodPressure: '80/120' }), 'diastolic above systolic is refused');
+  assert.ok('error' in parseVitals(blank), 'an empty set is refused');
+  assert.deepEqual(parseVitals({ ...blank, bloodPressure: '120 / 80', heartRate: '72' }), { vitals: { bloodPressure: '120/80', heartRate: 72 } });
+  assert.equal(vitalFlags({ bloodPressure: '120/80', heartRate: 72, temperature: 98.6, oxygenSaturation: 98 }).length, 0, 'normal vitals raise nothing');
+  for (const v of [{ bloodPressure: '185/100' }, { oxygenSaturation: 90 }, { heartRate: 130 }, { temperature: 101.2 }, { bloodPressure: '85/50' }]) {
+    assert.equal(vitalFlags(v).length, 1, `flagged: ${JSON.stringify(v)}`);
   }
 
   console.log('safety checks passed');

@@ -1,5 +1,6 @@
 // Patient Journey workflow types — orchestrates a visit from scheduling
 // through reception, doctor consultation(s), and the pharmacy/medical store.
+import type { VitalSigns } from './index';
 
 export type JourneyStage =
   | 'Scheduled'
@@ -60,6 +61,8 @@ export interface Visit {
   bookedDoctor?: { id: string; name: string; specialty: string };
   consultations: Consultation[];
   prescription: PrescribedMedicine[];
+  /** Taken at triage, before the doctor; carried into the visit record. */
+  vitals?: VitalSigns & { takenAt: string; takenBy: string };
 }
 
 export interface MedicineSuggestion {

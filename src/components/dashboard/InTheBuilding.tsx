@@ -1,24 +1,28 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AlertTriangle, ArrowUpRight, Users } from 'lucide-react';
+import { AlertTriangle, ArrowUpRight, HeartPulse, Users } from 'lucide-react';
 import { GlassCard } from '../ui/GlassCard';
 import { GlassButton } from '../ui/GlassButton';
 import { EmptyState } from '../ui/EmptyState';
 import { useJourney } from '../../context/JourneyContext';
 import { clockNow } from '../../data/demoToday';
+import { vitalFlags } from '../../data/vitals';
 import { cn } from '../../utils/cn';
 
 /**
  * The nurse's list: patients here now, waiting or with a doctor — the ones to
- * prep and observe. Urgent first, then whoever has waited longest.
- * ponytail: no vitals-taken flag on a visit yet, so this can't say whose obs are due; add one when visits record vitals.
+ * prep and observe. Urgent first, then anyone still needing vitals, then
+ * whoever has waited longest. Tapping a row opens the visit to take them.
  */
 export const InTheBuilding: React.FC = () => {
   const navigate = useNavigate();
   const now = clockNow().getTime();
   const here = useJourney().visits
     .filter(v => v.stage === 'Reception' || v.stage === 'Consultation')
-    .sort((a, b) => Number(b.priority === 'Urgent') - Number(a.priority === 'Urgent') || (a.arrivedAt ?? now) - (b.arrivedAt ?? now));
+    .sort((a, b) => Number(b.priority === 'Urgent') - Number(a.priority === 'Urgent')
+      || Number(!b.vitals) - Number(!a.vitals)
+      || (a.arrivedAt ?? now) - (b.arrivedAt ?? now));
+  const due = here.filter(v => !v.vitals).length;
 
   return (
     <GlassCard hover={false} padding="sm" className="h-full flex flex-col">
@@ -29,7 +33,7 @@ export const InTheBuilding: React.FC = () => {
           </div>
           <div className="min-w-0">
             <h3 className="text-sm font-semibold text-app">In the building</h3>
-            <p className="text-[11px] text-app-subtle">{here.length === 0 ? 'Nobody waiting' : `${here.length} checked in`}</p>
+            <p className="text-[11px] text-app-subtle">{here.length === 0 ? 'Nobody waiting' : `${here.length} checked in${due ? ` · ${due} need vitals` : ''}`}</p>
           </div>
         </div>
         <GlassButton variant="ghost" size="sm" onClick={() => navigate('/journey')}>
@@ -44,6 +48,7 @@ export const InTheBuilding: React.FC = () => {
           {here.slice(0, 8).map(v => {
             const waited = v.arrivedAt === undefined ? 0 : Math.floor((now - v.arrivedAt) / 60_000);
             const withDoctor = v.consultations.find(c => !c.completed)?.doctorName;
+            const flags = v.vitals ? vitalFlags(v.vitals) : [];
             return (
               <button
                 key={v.id}
@@ -56,10 +61,19 @@ export const InTheBuilding: React.FC = () => {
                     {v.patientName}
                     {v.priority === 'Urgent' && <AlertTriangle className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" aria-label="Urgent" />}
                   </p>
-                  <p className="text-[11px] text-app-subtle truncate">{v.reason}</p>
+                  {flags.length > 0
+                    ? <p className="text-[11px] font-semibold text-amber-500 truncate">{flags.join(' · ')}</p>
+                    : <p className="text-[11px] text-app-subtle truncate">{v.reason}</p>}
                 </div>
-                <span className={cn('text-[11px] font-semibold flex-shrink-0', withDoctor ? 'text-app-muted' : waited >= 30 ? 'text-red-400' : waited >= 15 ? 'text-amber-400' : 'text-app-muted')}>
-                  {withDoctor ? `With ${withDoctor}` : `Waiting ${waited} min`}
+                <span className="flex flex-col items-end flex-shrink-0 gap-0.5">
+                  {!v.vitals && (
+                    <span className="flex items-center gap-1 text-[11px] font-semibold text-rose-500">
+                      <HeartPulse className="w-3 h-3" /> Vitals due
+                    </span>
+                  )}
+                  <span className={cn('text-[11px] font-semibold', withDoctor ? 'text-app-muted' : waited >= 30 ? 'text-red-400' : waited >= 15 ? 'text-amber-400' : 'text-app-muted')}>
+                    {withDoctor ? `With ${withDoctor}` : `Waiting ${waited} min`}
+                  </span>
                 </span>
               </button>
             );
