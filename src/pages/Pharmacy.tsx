@@ -1,5 +1,6 @@
 import React, { useDeferredValue, useMemo, useState } from 'react';
-import { AlertTriangle, CalendarClock, PackageX, Plus, ShoppingCart, Truck, Pill, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { AlertTriangle, CalendarClock, PackageX, Plus, ShoppingCart, Truck, Pill, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
 import { GlassCard } from '../components/ui/GlassCard';
 import { GlassBadge } from '../components/ui/GlassBadge';
 import { GlassButton } from '../components/ui/GlassButton';
@@ -16,7 +17,9 @@ import { useToast } from '../context/ToastContext';
 import { stockDraftId } from '../data/aiActions';
 import { useAIActions } from '../context/AIActionsContext';
 import { usePharmacy } from '../context/PharmacyContext';
-import { daysUntilExpiry, reorderLevelOf, stockStatus, targetStockOf, LOW_STOCK_UNITS } from '../data/pharmacy';
+import { useJourney } from '../context/JourneyContext';
+import { daysUntilExpiry, isControlled, reorderLevelOf, stockStatus, targetStockOf, LOW_STOCK_UNITS } from '../data/pharmacy';
+import type { AIAction } from '../types/aiActions';
 import { addDays, todayKey } from '../utils/date';
 import type { Medicine, StockStatus } from '../types';
 import { cn } from '../utils/cn';
@@ -93,7 +96,7 @@ export const Pharmacy: React.FC = () => {
 
   // The row's button acts on the same reorder draft that sits in the queue,
   // so approving in either place is one decision, not two purchase orders.
-  const { allActions, statusOf, approve, reset, canAction } = useAIActions();
+  const { allActions, pending, statusOf, approve, approveMany, reset, resetMany, canAction } = useAIActions();
   const stockDraft = (id: string, op: 'quarantine' | 'reorder') =>
     allActions.find(a => a.stockItem?.medicineId === id && a.stockItem.op === op);
   const reorderDraft = (id: string) => stockDraft(id, 'reorder');
@@ -103,6 +106,23 @@ export const Pharmacy: React.FC = () => {
     approve(id);
     toast(title, { description: draft.detail, variant: 'ai', action: { label: 'Undo', onClick: () => reset(id) } });
   };
+
+  // The same drafts as the rows, decided in one go. Controlled-drug reorders stay one at a time.
+  const stockPending = pending.filter(a => a.stockItem);
+  const quarantines = stockPending.filter(a => a.stockItem!.op === 'quarantine' && !a.oneAtATime);
+  const reorders = stockPending.filter(a => a.stockItem!.op === 'reorder' && !a.oneAtATime);
+  const heldBack = stockPending.filter(a => a.oneAtATime).length;
+  const reorderTotal = reorders.reduce((sum, a) => sum + (a.stockItem!.cost ?? 0), 0);
+  const money = (n: number) => `$${Math.round(n).toLocaleString()}`;
+  const approveBatch = (drafts: AIAction[], title: string, description: string) => {
+    const ids = drafts.map(a => a.id);
+    approveMany(ids);
+    toast(title, { description, variant: 'ai', action: { label: 'Undo all', onClick: () => resetMany(ids) } });
+  };
+
+  // Patients the doctor has sent to the store; dispensing happens in their visit.
+  const navigate = useNavigate();
+  const toDispense = useJourney().visits.filter(v => v.stage === 'Pharmacy');
 
   const tabs = [
     { label: 'Needs attention', value: 'attention', count: counts.attention },
@@ -121,6 +141,57 @@ export const Pharmacy: React.FC = () => {
           </GlassButton>
         }
       />
+
+      {toDispense.length > 0 && (
+        <GlassCard hover={false}>
+          <h3 className="font-semibold text-app flex items-center gap-2 mb-2">
+            <Pill className="w-4 h-4 text-emerald-400" /> Waiting to dispense
+            <span className="text-xs font-normal text-app-subtle">{toDispense.length}</span>
+          </h3>
+          <div className="divide-y divide-[var(--border)]">
+            {toDispense.map(v => {
+              const left = v.prescription.filter(p => !p.dispensed);
+              return (
+                <div key={v.id} className="flex items-center gap-3 py-2.5">
+                  <img src={v.patientAvatar} alt="" className="w-8 h-8 rounded-full border border-[var(--border)] flex-shrink-0" />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-app truncate">{v.patientName}</p>
+                    <p className="text-xs text-app-subtle truncate">{left.length ? left.map(p => `${p.name} ${p.dosage}`).join(' · ') : 'All dispensed, ready to finish'}</p>
+                  </div>
+                  <span className="hidden sm:inline text-xs text-app-muted tabular-nums whitespace-nowrap">
+                    {v.prescription.length - left.length}/{v.prescription.length} dispensed
+                  </span>
+                  <GlassButton size="sm" variant="default" onClick={() => navigate(`/journey?visit=${v.id}`)}>
+                    {left.length ? 'Dispense' : 'Finish'} <ChevronRight className="w-3.5 h-3.5" />
+                  </GlassButton>
+                </div>
+              );
+            })}
+          </div>
+        </GlassCard>
+      )}
+
+      {(quarantines.length > 0 || reorders.length > 0) && (
+        <div className="flex flex-wrap items-center gap-2 p-3 rounded-2xl border border-violet-500/20 bg-violet-500/[0.06]">
+          <Sparkles className="w-4 h-4 text-violet-400 flex-shrink-0" />
+          <p className="flex-1 min-w-[12rem] text-sm text-app">
+            Stock work drafted
+            {heldBack > 0 && <span className="text-app-muted"> · {heldBack} controlled-drug reorder{heldBack === 1 ? '' : 's'} approved one at a time below</span>}
+          </p>
+          {quarantines.length > 0 && (
+            <GlassButton size="sm" variant="danger"
+              onClick={() => approveBatch(quarantines, `${quarantines.length} batch${quarantines.length === 1 ? '' : 'es'} quarantined`, 'Pulled from dispensing and logged for disposal.')}>
+              <PackageX className="w-3.5 h-3.5" /> Quarantine {quarantines.length} expired
+            </GlassButton>
+          )}
+          {reorders.length > 0 && (
+            <GlassButton size="sm" variant="default"
+              onClick={() => approveBatch(reorders, `${reorders.length} reorder${reorders.length === 1 ? '' : 's'} approved`, `≈${money(reorderTotal)} at last unit prices.`)}>
+              <ShoppingCart className="w-3.5 h-3.5" /> Approve {reorders.length} reorders · ≈{money(reorderTotal)}
+            </GlassButton>
+          )}
+        </div>
+      )}
 
       {/* Each tile is also a shortcut to that list. */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -189,7 +260,10 @@ export const Pharmacy: React.FC = () => {
                     return (
                       <tr key={m.id} className="hover:bg-[var(--surface-2)] transition-colors">
                         <td className="px-4 py-2.5">
-                          <p className="font-medium text-app">{m.name}</p>
+                          <p className="font-medium text-app">
+                            {m.name}
+                            {isControlled(m) && <span className="ml-2 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-500/15 text-amber-400 align-middle">Controlled</span>}
+                          </p>
                           <p className="text-xs text-app-subtle">{m.manufacturer} · {m.id}</p>
                         </td>
                         <td className="hidden md:table-cell px-4 py-2.5 text-app-muted">{m.category}</td>

@@ -81,17 +81,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const cancelled  = monthApts.filter(a => a.status === 'Cancelled').length;
   const noShow     = monthApts.filter(a => a.status === 'No-Show').length;
 
-  // Upcoming (next 7 days from today)
   const today = todayKey();
-  const upcoming = useMemo(() => {
-    const limit = new Date();
-    limit.setDate(limit.getDate() + 7);
-    const limitStr = toDateKey(limit);
-    return [...appointments]
-      .filter(a => a.date >= today && a.date <= limitStr && a.status === 'Scheduled')
-      .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))
-      .slice(0, 6);
-  }, [appointments, today]);
 
   const getDateApts = (date: string) => appointments.filter(a => a.date === date);
 
@@ -368,88 +358,6 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               <p className="text-sm text-white/30">Click a date to see appointments</p>
             </GlassCard>
           )}
-
-          {/* Upcoming Appointments */}
-          <GlassCard>
-            <div className="flex items-center gap-2 mb-4">
-              <div className="w-2 h-2 rounded-full bg-indigo-400 animate-pulse" />
-              <h3 className="text-sm font-semibold text-white">Upcoming (Next 7 Days)</h3>
-              <span className="ml-auto text-xs text-white/30">{upcoming.length}</span>
-            </div>
-            {upcoming.length === 0 ? (
-              <p className="text-xs text-white/30 text-center py-4">No upcoming appointments</p>
-            ) : (
-              <div className="space-y-2">
-                {upcoming.map(apt => {
-                  const patient = patients.find(p => p.id === apt.patientId);
-                  const aptDate = new Date(apt.date + 'T00:00:00');
-                  const isAptToday = apt.date === today;
-                  return (
-                    <div
-                      key={apt.id}
-                      onClick={() => { handleDateClick(apt.date); setSelectedApt(apt); }}
-                      className="flex items-center gap-3 p-2.5 rounded-xl hover:bg-white/8 cursor-pointer transition-colors group"
-                    >
-                      {patient?.avatar ? (
-                        <img src={patient.avatar} alt={apt.patientName} className="w-8 h-8 rounded-lg border border-white/10 flex-shrink-0 object-cover" />
-                      ) : (
-                        <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center flex-shrink-0">
-                          <UserRound className="w-4 h-4 text-white/30" />
-                        </div>
-                      )}
-                      <div className="flex-1 min-w-0">
-                        <p className="text-xs font-medium text-white truncate">{apt.patientName}</p>
-                        <div className="flex items-center gap-1 mt-0.5">
-                          <Clock className="w-3 h-3 text-white/25" />
-                          <span className="text-[10px] text-white/40">{apt.time}</span>
-                          <span className={`flex items-center gap-0.5 text-[10px] ${TYPE_COLOR[apt.type]}`}>
-                            {TYPE_ICON[apt.type]}
-                          </span>
-                        </div>
-                      </div>
-                      <div className="text-right flex-shrink-0">
-                        <div className={`text-[10px] font-semibold ${isAptToday ? 'text-indigo-400' : 'text-white/40'}`}>
-                          {isAptToday ? 'Today' : aptDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </GlassCard>
-
-          {/* Type Breakdown */}
-          <GlassCard>
-            <h3 className="text-sm font-semibold text-white mb-3 flex items-center gap-2">
-              <Stethoscope className="w-4 h-4 text-indigo-400" /> Month Breakdown
-            </h3>
-            <div className="space-y-2.5">
-              {(['In-Person', 'Video', 'Phone'] as const).map(t => {
-                const count = monthApts.filter(a => a.type === t).length;
-                const pct = monthApts.length ? Math.round((count / monthApts.length) * 100) : 0;
-                return (
-                  <div key={t}>
-                    <div className="flex items-center justify-between mb-1">
-                      <div className={`flex items-center gap-1.5 text-xs ${TYPE_COLOR[t]}`}>
-                        {TYPE_ICON[t]} {t}
-                      </div>
-                      <span className="text-xs text-white/50">{count} ({pct}%)</span>
-                    </div>
-                    <div className="h-1.5 bg-white/10 rounded-full overflow-hidden">
-                      <div
-                        className={`h-full rounded-full transition-all duration-500 ${
-                          t === 'In-Person' ? 'bg-indigo-500' :
-                          t === 'Video'     ? 'bg-violet-500' : 'bg-cyan-500'
-                        }`}
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </GlassCard>
         </div>
       </div>
     </div>

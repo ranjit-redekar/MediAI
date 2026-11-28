@@ -47,6 +47,10 @@ try {
   assert.ok(!buildStockActions([pulledBatch]).some(a => a.stockItem?.op === 'quarantine'), 'a pulled batch needs no quarantine');
   const delivered = { ...expired[0], expiryDate: addDays(todayKey(), 400), stock: 1 };
   assert.notEqual(stockDraftId(delivered, 'reorder'), stockDraftId(expired[0], 'reorder'), 'a new batch is a new draft, so an old decision never hides it');
+  // Controlled drugs are never reordered in a batch; ordinary ones are.
+  const morphine = { ...fresh, name: 'Morphine Injection 10mg/ml' };
+  assert.ok(buildStockActions([morphine]).every(a => a.stockItem.op !== 'reorder' || a.oneAtATime), 'a controlled-drug reorder is approved on its own');
+  assert.ok(buildStockActions([fresh]).every(a => !a.oneAtATime), 'an ordinary reorder stays batch-approvable');
 
   // 3. Journey is today's in-person appointments — same patients, same times.
   const today = todayKey();

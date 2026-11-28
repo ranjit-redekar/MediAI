@@ -108,18 +108,6 @@ export const PatientDetail: React.FC = () => {
         <span className="text-sm">Back to Patients</span>
       </button>
 
-      {/* Breadcrumb */}
-      <div className="flex flex-wrap items-center gap-2 text-xs text-white/50">
-        {['Dashboard', 'Patients', patient.name].map((crumb, index) => (
-          <span key={crumb} className="flex items-center gap-2">
-            <span className={`px-2 py-0.5 rounded-full border ${index === 2 ? 'border-violet-500/40 text-white' : 'border-white/15'}`}>
-              {crumb}
-            </span>
-            {index < 2 && <span className="text-white/30">/</span>}
-          </span>
-        ))}
-      </div>
-
       {/* Patient Hero Banner */}
       <div className="relative overflow-hidden rounded-3xl">
         <div className="absolute inset-0 glass-card rounded-3xl" />
@@ -505,7 +493,7 @@ const OverviewTab: React.FC<{
                   <>
                     <p className="text-xs font-semibold uppercase tracking-wide text-app-subtle mb-2">Drafted for approval</p>
                     <div className="space-y-2">
-                      {drafts.map((action, i) => <AIActionCard key={action.id} action={action} index={i} />)}
+                      {drafts.map((action, i) => <AIActionCard key={action.id} action={action} index={i} hidePatient />)}
                     </div>
                   </>
                 )}

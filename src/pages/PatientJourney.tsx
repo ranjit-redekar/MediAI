@@ -84,6 +84,10 @@ export const PatientJourney: React.FC = () => {
   const { role } = useSession();
   const { checkIn } = useJourney();
   const canCheckIn = STAGE_OWNERS.Scheduled.roles.includes(role.id);
+  // A doctor's board opens on their own patients; the whole building is one tap away.
+  const [mineOnly, setMineOnly] = React.useState(!!role.doctorId);
+  const isMine = (v: Visit) => v.bookedDoctor?.id === role.doctorId || v.consultations.some(c => c.doctorId === role.doctorId);
+  const shown = role.doctorId && mineOnly ? visits.filter(isMine) : visits;
 
   const selected = visits.find(v => v.id === selectedId) ?? null;
 
@@ -95,6 +99,20 @@ export const PatientJourney: React.FC = () => {
         subtitle="Every patient in the building today — arrival, consultation, and the medical store."
         actions={
           <>
+            {role.doctorId && (
+              <div role="group" aria-label="Whose patients" className="inline-flex rounded-xl border border-[var(--border)] p-0.5 text-sm">
+                {[true, false].map(mine => (
+                  <button
+                    key={String(mine)}
+                    onClick={() => setMineOnly(mine)}
+                    aria-pressed={mineOnly === mine}
+                    className={cn('px-3 h-8 rounded-lg transition-colors focus-ring', mineOnly === mine ? 'bg-primary/15 text-app font-semibold' : 'text-app-muted hover:text-app')}
+                  >
+                    {mine ? 'Mine' : 'Everyone'}
+                  </button>
+                ))}
+              </div>
+            )}
             {/* Booking lives on Appointments; Today adds people who are already here. */}
             <GlassButton variant="primary" onClick={() => setScheduleOpen(true)}>
               <UserPlus className="w-4 h-4" />
@@ -114,7 +132,7 @@ export const PatientJourney: React.FC = () => {
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-4">
         {JOURNEY_STAGES.map(stage => {
           const meta = STAGE_META[stage];
-          const items = visits.filter(v => v.stage === stage);
+          const items = shown.filter(v => v.stage === stage);
           return (
             <div key={stage} className={cn('flex flex-col', MOBILE_ORDER[stage])}>
               <div className={cn('flex items-center justify-between px-3 py-2 rounded-xl mb-3 bg-gradient-to-r to-transparent', meta.column)}>
@@ -179,7 +197,7 @@ const VisitCard: React.FC<{ visit: Visit; onClick: () => void; onCheckIn?: () =>
                 <span title="Urgent" className="flex-shrink-0"><AlertTriangle className="w-4 h-4 text-amber-400" aria-label="Urgent" /></span>
               )}
             </div>
-            <p className="text-xs text-white/50 truncate">{visit.reason}</p>
+            <p className="text-xs text-white/50 line-clamp-2">{visit.reason}</p>
           </div>
         </div>
         {/* Its own line, only when it applies: name and doctor keep their full width. */}

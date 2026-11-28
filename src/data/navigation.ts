@@ -20,20 +20,24 @@ export const clinicalNav: NavItem[] = [
   { id: 'appointments', label: 'Appointments', icon: Calendar, path: '/appointments' },
 ];
 
+export const departmentNav: NavItem[] = [
+  { id: 'pharmacy', label: 'Pharmacy', icon: Pill, path: '/pharmacy' },
+  { id: 'laboratory', label: 'Laboratory', icon: FlaskConical, path: '/laboratory' },
+];
+
 export const operationalNav: NavItem[] = [
   { id: 'staff', label: 'Team', icon: UserCog, path: '/staff' },
   { id: 'billing', label: 'Billing', icon: CreditCard, path: '/billing' },
-  { id: 'pharmacy', label: 'Pharmacy', icon: Pill, path: '/pharmacy' },
-  { id: 'laboratory', label: 'Laboratory', icon: FlaskConical, path: '/laboratory' },
   { id: 'settings', label: 'Settings', icon: Settings, path: '/settings' },
 ];
 
 export const navSections = [
   { id: 'clinical', title: 'Clinical Operations', items: clinicalNav },
+  { id: 'departments', title: 'Departments', items: departmentNav },
   { id: 'ops', title: 'Administrative', items: operationalNav },
 ];
 
 /** Flat lookup used by the login preview and anywhere a nav id needs a label. */
 export const NAV_BY_ID: Record<string, NavItem> = Object.fromEntries(
-  [...clinicalNav, ...operationalNav].map(item => [item.id, item])
+  [...clinicalNav, ...departmentNav, ...operationalNav].map(item => [item.id, item])
 );

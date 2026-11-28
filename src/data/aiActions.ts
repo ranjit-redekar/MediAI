@@ -3,7 +3,7 @@ import { fromDateKey, toDateKey } from '../utils/date';
 import { matchTest } from './labCatalog';
 import { patients } from './patients';
 import { aiInsights } from './aiMockData';
-import { medicines, stockStatus, daysUntilExpiry, targetStockOf } from './pharmacy';
+import { medicines, stockStatus, daysUntilExpiry, targetStockOf, isControlled } from './pharmacy';
 import type { AIAction, AIActionKind } from '../types/aiActions';
 import type { Medicine } from '../types';
 
@@ -214,13 +214,17 @@ export function buildStockActions(stock: Medicine[] = medicines): AIAction[] {
     }
     if (status !== 'In Stock') {
       const units = targetStockOf(m) - (status === 'Expired' ? 0 : m.stock);
+      const cost = Math.round(units * m.unitPrice * 100) / 100;
+      const controlled = isControlled(m);
       reorders.push({
         ...base,
         id: stockDraftId(m, 'reorder'),
-        stockItem: { medicineId: m.id, op: 'reorder' },
-        label: 'Reorder from supplier',
-        detail: `${m.name} · ${units} units from ${m.manufacturer} · ≈$${(units * m.unitPrice).toLocaleString()}`,
-        rationale: `Tops the shelf back up to its ${targetStockOf(m)}-unit target at the last unit price on file.`,
+        stockItem: { medicineId: m.id, op: 'reorder', cost },
+        // A controlled-drug order carries its own paperwork, so it is never swept into a batch.
+        oneAtATime: controlled || undefined,
+        label: controlled ? 'Reorder controlled drug' : 'Reorder from supplier',
+        detail: `${m.name} · ${units} units from ${m.manufacturer} · ≈$${cost.toLocaleString()}`,
+        rationale: `Tops the shelf back up to its ${targetStockOf(m)}-unit target at the last unit price on file.${controlled ? ' Controlled drug: approve on its own and complete the controlled-substance order form.' : ''}`,
         source: status === 'Expired' ? 'Replacing a quarantined batch' : `${m.stock} units left`,
         minutesSaved: 6,
       });

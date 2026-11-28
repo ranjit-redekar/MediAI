@@ -124,7 +124,7 @@ export const Header: React.FC<HeaderProps> = ({
               <Bell className="w-4 h-4" />
             </GlassButton>
             {taskCount > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-[color:var(--danger)] rounded-full text-[10px] font-semibold flex items-center justify-center text-white border-2 border-[var(--app-bg)] pointer-events-none">
+              <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-primary rounded-full text-[10px] font-semibold flex items-center justify-center text-white border-2 border-[var(--app-bg)] pointer-events-none">
                 {taskCount > 9 ? '9+' : taskCount}
               </span>
             )}

@@ -197,3 +197,10 @@ const generated: Medicine[] = FORMULARY.flatMap(([name, category, strengths, reo
 ).map((m, i) => ({ ...m, id: `M${String(i + 11).padStart(3, '0')}` }));
 
 export const medicines: Medicine[] = [...handwritten, ...generated];
+
+/**
+ * Scheduled (controlled) drugs: ordered under their own paperwork, so never in a bulk approval.
+ * ponytail: matched by name, covers this formulary only; swap for a `controlled` flag once the formulary is imported.
+ */
+const CONTROLLED = /\b(morphine|tramadol|codeine|oxycodone|fentanyl|pethidine|methadone|buprenorphine|diazepam|lorazepam|alprazolam|clonazepam|midazolam|ketamine|methylphenidate|pregabalin|zolpidem|phenobarbital)\b/i;
+export const isControlled = (m: Pick<Medicine, 'name'>) => CONTROLLED.test(m.name);

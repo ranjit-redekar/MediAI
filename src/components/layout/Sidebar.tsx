@@ -94,7 +94,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, isCompact, on
         <nav className="flex-1 overflow-y-auto p-4 space-y-6">
           {visibleSections.map((section) => (
             <div key={section.id}>
-              {!isCompact && (
+              {/* A heading over one link is noise: lab staff would read "Departments › Laboratory". */}
+              {!isCompact && section.items.length > 1 && (
                 <p className="px-3 text-[11px] uppercase tracking-wider font-semibold text-app-subtle mb-2">
                   {section.title}
                 </p>

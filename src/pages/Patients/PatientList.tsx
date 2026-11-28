@@ -74,7 +74,6 @@ export const PatientList: React.FC = () => {
     });
   }, [patients, query, statusFilter, sortRows]);
 
-  const criticalCount = patients.filter(p => p.status === 'Critical').length;
   const isFiltered = query !== '' || statusFilter !== 'all';
   const resetFilters = () => { setSearchTerm(''); setStatusFilter('all'); };
 
@@ -109,19 +108,6 @@ export const PatientList: React.FC = () => {
           </>
         }
       />
-
-      {criticalCount > 0 && statusFilter !== 'Critical' && (
-        <div className="reveal flex items-center gap-3 p-4 rounded-2xl bg-red-500/[0.07] border border-red-500/20">
-          <Brain className="w-5 h-5 text-red-400 flex-shrink-0" />
-          <p className="flex-1 text-sm text-app">
-            <span className="font-semibold">{criticalCount} patient{criticalCount === 1 ? '' : 's'}</span>
-            <span className="text-app-muted"> flagged critical by AI triage.</span>
-          </p>
-          <GlassButton variant="ghost" size="sm" onClick={() => setStatusFilter('Critical')}>
-            Show only these
-          </GlassButton>
-        </div>
-      )}
 
       <GlassCard padding="sm" hover={false}>
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">

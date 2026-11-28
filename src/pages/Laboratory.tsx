@@ -106,11 +106,12 @@ export const Laboratory: React.FC = () => {
 
   const canCollect = CAN_COLLECT.includes(role.id);
   const canResult = CAN_RESULT.includes(role.id);
+  // "Save & next" walks the list on screen, in its order, skipping the open one.
+  const nextUp = canResult ? rows.filter(t => t.status === 'In Progress' && t.id !== entering?.id && testDefinition(t.testName)) : [];
   const canCall = CAN_CALL.includes(role.id);
 
   const tabs = [
     { label: 'Worklist', value: 'worklist', count: counts.worklist },
-    { label: 'Results today', value: 'results', count: counts.results },
     { label: 'Upcoming', value: 'upcoming', count: counts.upcoming },
     { label: 'All', value: 'all', count: tests.length },
   ];
@@ -294,8 +295,9 @@ export const Laboratory: React.FC = () => {
 
       <ResultEntryModal
         test={entering}
+        remaining={nextUp.length}
         onClose={() => setEntering(null)}
-        onSave={values => {
+        onSave={(values, advance) => {
           if (!entering) return;
           enterResults(entering.id, values);
           const def = testDefinition(entering.testName)!;
@@ -304,7 +306,8 @@ export const Laboratory: React.FC = () => {
             description: `${entering.patientName} · ${entering.testName} · the patient sees it once ${entering.doctorName} signs it off`,
             variant: critical ? 'warning' : 'success',
           });
-          setEntering(null);
+          // A critical value stops the run: it has to be phoned through before the next one.
+          setEntering(advance && !critical ? nextUp[0] ?? null : null);
         }}
       />
     </div>
@@ -335,7 +338,13 @@ const ResultsTable: React.FC<{ results: TestResult[] }> = ({ results }) => (
 );
 
 /** One field per parameter, flagged live from the catalogue ranges as it's typed. */
-const ResultEntryModal: React.FC<{ test: LabTest | null; onClose: () => void; onSave: (values: Record<string, number>) => void }> = ({ test, onClose, onSave }) => {
+const ResultEntryModal: React.FC<{
+  test: LabTest | null;
+  /** Other tests waiting for results after this one, in worklist order. */
+  remaining: number;
+  onClose: () => void;
+  onSave: (values: Record<string, number>, advance: boolean) => void;
+}> = ({ test, remaining, onClose, onSave }) => {
   const [values, setValues] = useState<Record<string, string>>({});
   const def = test ? testDefinition(test.testName) : undefined;
   const parsed = Object.fromEntries((def?.params ?? []).map(p => [p.name, values[p.name]?.trim() === '' ? NaN : Number(values[p.name])]));
@@ -351,12 +360,18 @@ const ResultEntryModal: React.FC<{ test: LabTest | null; onClose: () => void; on
       footer={
         <div className="flex justify-end gap-2">
           <GlassButton variant="ghost" onClick={close}>Cancel</GlassButton>
-          <GlassButton variant="primary" disabled={!complete} onClick={() => { onSave(parsed as Record<string, number>); setValues({}); }}>Save results</GlassButton>
+          {remaining > 0 && (
+            <GlassButton variant="default" disabled={!complete} onClick={() => { onSave(parsed as Record<string, number>, false); setValues({}); }}>Save</GlassButton>
+          )}
+          <GlassButton variant="primary" disabled={!complete} onClick={() => { onSave(parsed as Record<string, number>, remaining > 0); setValues({}); }}>
+            {remaining > 0 ? `Save & next (${remaining} left)` : 'Save results'}
+          </GlassButton>
         </div>
       }
     >
-      <div className="space-y-3">
-        {def?.params.map(p => {
+      {/* Keyed by test so each one in a run starts fresh with the cursor in its first field. */}
+      <div key={test?.id} className="space-y-3">
+        {def?.params.map((p, i) => {
           const v = parsed[p.name];
           const flag = Number.isFinite(v) && values[p.name] !== undefined ? flagValue(p, v) : null;
           return (
@@ -368,6 +383,7 @@ const ResultEntryModal: React.FC<{ test: LabTest | null; onClose: () => void; on
                 inputMode="decimal"
                 value={values[p.name] ?? ''}
                 onChange={e => setValues(prev => ({ ...prev, [p.name]: e.target.value }))}
+                autoFocus={i === 0}
               />
               <div className="h-11 flex items-center w-20">
                 {flag && <GlassBadge variant={flagVariant(flag)} size="sm">{flag}</GlassBadge>}

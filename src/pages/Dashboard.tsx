@@ -2,6 +2,7 @@ import React from 'react';
 import { PageHeader } from '../components/ui/PageHeader';
 import { AIActionQueue } from '../components/ai/AIActionQueue';
 import { TodaySchedule } from '../components/dashboard/TodaySchedule';
+import { InTheBuilding } from '../components/dashboard/InTheBuilding';
 import { useSession } from '../context/SessionContext';
 import { cn } from '../utils/cn';
 
@@ -35,7 +36,8 @@ export const Dashboard: React.FC = () => {
             <AIActionQueue limit={3} />
           </div>
           <div className="min-w-0">
-            <TodaySchedule />
+            {/* A nurse preps whoever is here, not the hospital's booking list. */}
+            {role.id === 'nurse' ? <InTheBuilding /> : <TodaySchedule />}
           </div>
         </div>
       ) : (

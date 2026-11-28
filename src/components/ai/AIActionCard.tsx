@@ -40,7 +40,8 @@ const KIND_META: Record<AIActionKind, { icon: LucideIcon; tint: string; ring: st
  * approval drawer) where the screen is wide but the card is not, so a
  * breakpoint alone would squeeze the text to one word per line.
  */
-export const AIActionCard: React.FC<{ action: AIAction; index?: number; stacked?: boolean }> = ({ action, index = 0, stacked = false }) => {
+/** `hidePatient` where a heading above already names the patient (patient page, grouped approvals). */
+export const AIActionCard: React.FC<{ action: AIAction; index?: number; stacked?: boolean; hidePatient?: boolean }> = ({ action, index = 0, stacked = false, hidePatient = false }) => {
   const { statusOf, approve, dismiss, reset, amend, canAction } = useAIActions();
   const { toast } = useToast();
   const [showWhy, setShowWhy] = useState(false);
@@ -62,6 +63,10 @@ export const AIActionCard: React.FC<{ action: AIAction; index?: number; stacked?
 
   const status = statusOf(action.id);
   const { icon: Icon, tint, ring, verb } = KIND_META[action.kind];
+  // Who it's for, on every state of the card. Stock drafts have no patient.
+  const forWhom = action.patientId && !hidePatient && <span className="font-normal text-app-muted"> · {action.patientName}</span>;
+  // A clinical draft can't be signed blind: the first click opens the reasoning, the second signs.
+  const mustReview = action.requiresClinician && !showWhy;
   // A role only approves the kinds of work it owns; everything else is visible
   // but read-only, so nobody is left wondering where a draft went.
   const owned = canAction(action);
@@ -149,7 +154,7 @@ export const AIActionCard: React.FC<{ action: AIAction; index?: number; stacked?
           <Check className="w-4 h-4 text-emerald-400" />
         </div>
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium text-app truncate">{verb} — {action.label}</p>
+          <p className="text-sm font-medium text-app truncate">{verb} — {action.label}{forWhom}</p>
           <p className="text-xs text-app-subtle truncate">{action.detail}</p>
         </div>
         <button
@@ -172,7 +177,7 @@ export const AIActionCard: React.FC<{ action: AIAction; index?: number; stacked?
           <Icon className={cn('w-4 h-4', tint)} />
         </div>
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium text-app-muted">{action.label}</p>
+          <p className="text-sm font-medium text-app-muted">{action.label}{forWhom}</p>
           <p className="text-xs text-app-subtle mt-0.5 leading-relaxed">{action.detail}</p>
         </div>
         <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-semibold bg-[var(--surface-3)] text-app-subtle flex-shrink-0">
@@ -196,7 +201,7 @@ export const AIActionCard: React.FC<{ action: AIAction; index?: number; stacked?
 
         <div className={cn('flex-1 min-w-0 basis-[calc(100%-2.75rem)]', !stacked && 'sm:basis-0')}>
           <div className="flex flex-wrap items-center gap-2">
-            <p className="text-sm font-semibold text-app">{action.label}</p>
+            <p className="text-sm font-semibold text-app">{action.label}{forWhom}</p>
             {action.requiresClinician && (
               <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-amber-500/15 text-amber-300">
                 <ShieldCheck className="w-2.5 h-2.5" /> Clinician sign-off
@@ -300,9 +305,15 @@ export const AIActionCard: React.FC<{ action: AIAction; index?: number; stacked?
             >
               <X className="w-3.5 h-3.5" />
             </button>
-            <GlassButton size="sm" variant="primary" onClick={handleApprove} disabled={!!allergy} className="ml-1">
-              <Check className="w-3.5 h-3.5" /> Approve
-            </GlassButton>
+            {mustReview ? (
+              <GlassButton size="sm" variant="outline" onClick={() => setShowWhy(true)} disabled={!!allergy} className="ml-1">
+                <ShieldCheck className="w-3.5 h-3.5" /> Review
+              </GlassButton>
+            ) : (
+              <GlassButton size="sm" variant="primary" onClick={handleApprove} disabled={!!allergy} className="ml-1">
+                <Check className="w-3.5 h-3.5" /> {action.requiresClinician ? 'Sign & approve' : 'Approve'}
+              </GlassButton>
+            )}
           </div>
         )}
       </div>

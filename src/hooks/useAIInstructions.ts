@@ -21,7 +21,7 @@ const DEMO_SEED: InstructionVersion[] = [{
     'Handoff notes: situation, background, assessment, recommendation — four short lines.',
   ].join('\n'),
   note: 'Initial setup',
-  authorName: 'Dr. Admin',
+  authorName: 'Rohan Desai',
   createdAt: '2026-01-05T09:30:00.000Z',
 }];
 

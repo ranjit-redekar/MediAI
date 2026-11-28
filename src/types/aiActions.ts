@@ -48,7 +48,7 @@ export interface AIAction {
   /** For bookings and referrals: the slot to put on the calendar when approved. */
   booking?: { doctorId: string; doctorName: string; specialty: string; date: string; time: string };
   /** For stock drafts: the item, and whether approving pulls the batch or reorders it. */
-  stockItem?: { medicineId: string; op: 'quarantine' | 'reorder' };
+  stockItem?: { medicineId: string; op: 'quarantine' | 'reorder'; /** Reorders: purchase value at the last unit price. */ cost?: number };
   /** For lab drafts: the order to place when approved. */
   labOrder?: { testName: string; collectOn: string; doctorId: string; doctorName: string };
   /** For visit-record drafts: the record to file on the patient when signed. */

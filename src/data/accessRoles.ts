@@ -25,7 +25,7 @@ export const ACCESS_ROLES: AccessRole[] = [
     actionKinds: ['appointment', 'referral', 'lab', 'outreach', 'education', 'billing'],
     accent: { text: 'text-indigo-300', bg: 'bg-indigo-500/15', ring: 'ring-indigo-500/40' },
     credentials: { username: 'admin@mediai.com', password: 'Admin@123' },
-    demoUser: { name: 'Dr. Admin', email: 'admin@mediai.com', avatar: avatarFor('Dr. Admin') },
+    demoUser: { name: 'Rohan Desai', email: 'admin@mediai.com', avatar: avatarFor('Rohan Desai') },
   },
   {
     id: 'doctor',

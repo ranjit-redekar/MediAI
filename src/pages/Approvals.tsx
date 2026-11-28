@@ -101,7 +101,7 @@ export const Approvals: React.FC = () => {
                 {signal && <p className="text-sm text-app-muted mb-3 px-1 leading-relaxed">{signal.description}</p>}
                 <div className="space-y-2">
                   {group.items.map((action, i) => (
-                    <AIActionCard key={action.id} action={action} index={i} />
+                    <AIActionCard key={action.id} action={action} index={i} hidePatient />
                   ))}
                 </div>
               </section>
