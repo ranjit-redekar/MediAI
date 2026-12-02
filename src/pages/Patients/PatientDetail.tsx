@@ -17,7 +17,7 @@ import { MedicalTimeline } from '../../components/timeline/MedicalTimeline';
 import { usePatients } from '../../context/PatientsContext';
 import { db } from '../../data';
 import { cn } from '../../utils/cn';
-import { todayKey } from '../../utils/date';
+import { todayKey, ageLabel } from '../../utils/date';
 import { isDemo } from '../../lib/supabase';
 import { useSession } from '../../context/SessionContext';
 import { DRAFT_ROLES } from '../../data/accessRoles';
@@ -146,7 +146,7 @@ export const PatientDetail: React.FC = () => {
                   </div>
                   <div>
                     <p className="text-xs text-white/40">Age / Gender</p>
-                    <p className="text-sm font-medium text-white">{patient.age} yrs · {patient.gender}</p>
+                    <p className="text-sm font-medium text-white">{ageLabel(patient.age)} · {patient.gender}</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">

@@ -52,3 +52,7 @@ export function shiftDemoDates<T>(data: T, authoredToday: string, fields: readon
   };
   return walk(data) as T;
 }
+
+/** A patient's age for display: "1 yr", "34 yrs", and "under 1 yr" for a baby (age is whole years). */
+export const ageLabel = (age: number | string): string =>
+  Number(age) < 1 ? 'under 1 yr' : Number(age) === 1 ? '1 yr' : `${age} yrs`;

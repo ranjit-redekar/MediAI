@@ -14,6 +14,7 @@ import { useToast } from '../../context/ToastContext';
 import type { Patient } from '../../types';
 import { RISK_BAR, RISK_TEXT, riskLevel } from '../../utils/status';
 import { cn } from '../../utils/cn';
+import { ageLabel } from '../../utils/date';
 
 const RiskMeter: React.FC<{ score?: number }> = ({ score }) => {
   if (score === undefined) return <span className="text-app-subtle text-sm">—</span>;
@@ -175,7 +176,7 @@ export const PatientList: React.FC = () => {
                           />
                           <div className="min-w-0">
                             <p className="font-medium text-app truncate">{patient.name}</p>
-                            <p className="text-sm text-app-subtle">{patient.age} yrs • {patient.gender}</p>
+                            <p className="text-sm text-app-subtle">{ageLabel(patient.age)} • {patient.gender}</p>
                           </div>
                         </div>
                       </td>

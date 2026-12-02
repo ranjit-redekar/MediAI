@@ -34,7 +34,7 @@ import { ScheduleVisitWizard } from '../components/journey/ScheduleVisitWizard';
 import { PageHeader } from '../components/ui/PageHeader';
 import { recommendMedicines } from '../data/journeyMock';
 import { allergyConflict, isPregnant, pregnancyConflict } from '../../supabase/functions/_shared/drugSafety.ts';
-import { todayKey } from '../utils/date';
+import { todayKey, ageLabel } from '../utils/date';
 import { stockStatus } from '../data/pharmacy';
 import { clockNow } from '../data/demoToday';
 import { parseVitals, vitalFlags, type VitalsForm } from '../data/vitals';
@@ -275,7 +275,7 @@ const DrawerBody: React.FC<{ visit: Visit; onClose: () => void }> = ({ visit, on
             <img src={visit.patientAvatar} alt={visit.patientName} className="w-12 h-12 rounded-full border border-white/10" />
             <div>
               <h2 className="text-lg font-semibold text-white">{visit.patientName}</h2>
-              <p className="text-xs text-white/50">{visit.age} yrs · {visit.gender} · {visit.patientId}</p>
+              <p className="text-xs text-white/50">{ageLabel(visit.age)} · {visit.gender} · {visit.patientId}</p>
             </div>
           </div>
           <button onClick={onClose} className="p-2 rounded-lg hover:bg-white/10 transition-colors">

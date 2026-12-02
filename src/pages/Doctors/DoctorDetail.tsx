@@ -19,6 +19,7 @@ import type { Appointment, Doctor, Patient } from '../../types';
 import { useAppointments } from '../../context/AppointmentsContext';
 import { APPOINTMENT_STATUS, RISK_TEXT, riskLevel } from '../../utils/status';
 import { usePatients } from '../../context/PatientsContext';
+import { ageLabel } from '../../utils/date';
 
 type TabId = 'overview' | 'schedule' | 'appointments' | 'patients';
 
@@ -651,7 +652,7 @@ const PatientsTab: React.FC<{
                 >{patient.status}</GlassBadge>
               </div>
               <div className="text-xs text-white/50 mt-0.5">
-                {patient.age} yrs · {patient.gender} · {patient.bloodGroup}
+                {ageLabel(patient.age)} · {patient.gender} · {patient.bloodGroup}
               </div>
               {lastApt && (
                 <div className="text-xs text-white/40 mt-1 flex items-center gap-1">

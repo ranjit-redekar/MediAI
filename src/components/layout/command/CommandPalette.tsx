@@ -9,6 +9,7 @@ import { cn } from '../../../utils/cn';
 import { useSession } from '../../../context/SessionContext';
 import { usePatients } from '../../../context/PatientsContext';
 import { useDoctors } from '../../../context/DoctorsContext';
+import { ageLabel } from '../../../utils/date';
 
 interface CommandPaletteProps {
   isOpen: boolean;
@@ -69,7 +70,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
       id: `patient-${p.id}`,
       path: '/patients',
       label: p.name,
-      description: `${p.id} · ${p.age} yrs · ${p.status}`,
+      description: `${p.id} · ${ageLabel(p.age)} · ${p.status}`,
       group: 'Patients',
       keywords: `${p.id} ${p.phone} ${p.email}`,
       icon: <Users className="w-4 h-4 text-cyan-400" />,

@@ -24,6 +24,7 @@ import { cn } from '../../utils/cn';
 import type { Patient } from '../../types';
 import { avatarFor } from '../../utils/avatar';
 import { usePatients } from '../../context/PatientsContext';
+import { ageLabel } from '../../utils/date';
 
 interface ScheduleVisitWizardProps {
   open: boolean;
@@ -234,7 +235,7 @@ export const ScheduleVisitWizard: React.FC<ScheduleVisitWizardProps> = ({ open, 
                         <img src={p.avatar} alt={p.name} className="w-9 h-9 rounded-full border border-white/10" />
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-medium text-white truncate">{p.name}</p>
-                          <p className="text-xs text-white/40">{p.id} · {p.age} yrs · {p.gender}</p>
+                          <p className="text-xs text-white/40">{p.id} · {ageLabel(p.age)} · {p.gender}</p>
                         </div>
                         {selectedPatientId === p.id && <CheckCircle2 className="w-5 h-5 text-violet-300" />}
                       </button>
@@ -341,8 +342,8 @@ export const ScheduleVisitWizard: React.FC<ScheduleVisitWizardProps> = ({ open, 
                     <p className="text-sm font-semibold text-white">{summaryName}</p>
                     <p className="text-xs text-white/50">
                       {mode === 'new'
-                        ? `New patient · ${newPatient.age || '—'} yrs · ${newPatient.gender}`
-                        : `${selectedPatient?.id} · ${selectedPatient?.age} yrs · ${selectedPatient?.gender}`}
+                        ? `New patient · ${newPatient.age ? ageLabel(newPatient.age) : 'age —'} · ${newPatient.gender}`
+                        : `${selectedPatient?.id} · ${ageLabel(selectedPatient?.age ?? 0)} · ${selectedPatient?.gender}`}
                     </p>
                   </div>
                   {mode === 'new' && (
