@@ -31,17 +31,31 @@ export function parseVitals(f: VitalsForm): { vitals: VitalSigns } | { error: st
 }
 
 /**
- * Readings a doctor should see before anything else, in words.
- * ponytail: adult thresholds only; add paediatric ranges by age when children are seen.
+ * Awake heart-rate range by age in whole years (AHA PALS). Age 0 can't tell a
+ * newborn from a 10-month-old, so it takes the newborn's wider range.
  */
-export function vitalFlags(v: VitalSigns): string[] {
+const pulseRange = (age: number): [number, number] =>
+  age < 1 ? [85, 205] : age < 2 ? [100, 190] : age <= 10 ? [60, 140] : age < 18 ? [60, 100] : [50, 100];
+
+/** Systolic below this is hypotension (PALS: 70 under 1, 70 + 2 × age to 10, then 90). */
+const lowSystolic = (age: number) => (age < 1 ? 70 : age <= 10 ? 70 + 2 * age : 90);
+
+/**
+ * Readings a doctor should see before anything else, in words. `age` in whole
+ * years picks the child's ranges; unknown age is read as an adult.
+ * ponytail: under 13 only low BP is flagged — high BP there needs height-percentile tables (AAP 2017); add them when visits record height for age.
+ */
+export function vitalFlags(v: VitalSigns, age = 18): string[] {
   const flags: string[] = [];
   const [sys, dia] = v.bloodPressure?.split('/').map(Number) ?? [];
-  if (sys >= 180 || dia >= 120) flags.push(`BP ${v.bloodPressure} — hypertensive crisis range`);
-  else if (sys >= 140 || dia >= 90) flags.push(`BP ${v.bloodPressure} — high`);
-  else if (sys < 90) flags.push(`BP ${v.bloodPressure} — low`);
-  if (v.heartRate !== undefined && (v.heartRate > 100 || v.heartRate < 50)) flags.push(`Pulse ${v.heartRate} — ${v.heartRate > 100 ? 'fast' : 'slow'}`);
-  if (v.temperature !== undefined && v.temperature >= 100.4) flags.push(`Temp ${v.temperature}°F — fever`);
+  const forAge = age < 1 ? ' for an infant' : age < 18 ? ` for age ${age}` : '';
+  if (age >= 13 && (sys >= 180 || dia >= 120)) flags.push(`BP ${v.bloodPressure} — hypertensive crisis range`);
+  else if (age >= 13 && (sys >= 140 || dia >= 90)) flags.push(`BP ${v.bloodPressure} — high`);
+  else if (sys < lowSystolic(age)) flags.push(`BP ${v.bloodPressure} — low${forAge}`);
+  const [slow, fast] = pulseRange(age);
+  if (v.heartRate !== undefined && (v.heartRate > fast || v.heartRate < slow)) flags.push(`Pulse ${v.heartRate} — ${v.heartRate > fast ? 'fast' : 'slow'}${forAge}`);
+  // A fever in a baby is an emergency in itself, not just a reading to note.
+  if (v.temperature !== undefined && v.temperature >= 100.4) flags.push(`Temp ${v.temperature}°F — ${age < 1 ? 'fever in an infant, urgent' : 'fever'}`);
   if (v.oxygenSaturation !== undefined && v.oxygenSaturation < 94) flags.push(`SpO₂ ${v.oxygenSaturation}% — low`);
   return flags;
 }

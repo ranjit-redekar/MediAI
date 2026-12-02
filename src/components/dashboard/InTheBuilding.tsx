@@ -48,7 +48,7 @@ export const InTheBuilding: React.FC = () => {
           {here.slice(0, 8).map(v => {
             const waited = v.arrivedAt === undefined ? 0 : Math.floor((now - v.arrivedAt) / 60_000);
             const withDoctor = v.consultations.find(c => !c.completed)?.doctorName;
-            const flags = v.vitals ? vitalFlags(v.vitals) : [];
+            const flags = v.vitals ? vitalFlags(v.vitals, v.age) : [];
             return (
               <button
                 key={v.id}

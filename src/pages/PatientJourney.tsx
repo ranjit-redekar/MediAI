@@ -394,7 +394,7 @@ const VitalsPanel: React.FC<{ visit: Visit }> = ({ visit }) => {
     recordVitals(visit.id, parsed.vitals, role.demoUser.name);
     setEditing(false);
   };
-  const flags = v ? vitalFlags(v) : [];
+  const flags = v ? vitalFlags(v, visit.age) : [];
 
   return (
     <div className="px-5 py-4 border-b border-white/10">

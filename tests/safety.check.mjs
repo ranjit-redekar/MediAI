@@ -279,6 +279,14 @@ try {
   for (const v of [{ bloodPressure: '185/100' }, { oxygenSaturation: 90 }, { heartRate: 130 }, { temperature: 101.2 }, { bloodPressure: '85/50' }]) {
     assert.equal(vitalFlags(v).length, 1, `flagged: ${JSON.stringify(v)}`);
   }
+  // Children are read against their own ranges, not an adult's.
+  assert.equal(vitalFlags({ heartRate: 130, bloodPressure: '90/55' }, 4).length, 0, 'a 4-year-old at 130 bpm is normal');
+  assert.equal(vitalFlags({ heartRate: 160 }, 0).length, 0, 'an infant at 160 bpm is normal');
+  assert.match(vitalFlags({ heartRate: 150 }, 6)[0], /fast for age 6/, 'a 6-year-old at 150 bpm is fast');
+  assert.match(vitalFlags({ bloodPressure: '75/45' }, 5)[0], /low for age 5/, 'PALS: under 80 systolic is low at 5');
+  assert.equal(vitalFlags({ bloodPressure: '82/50' }, 5).length, 0, 'but 82 is not');
+  assert.match(vitalFlags({ temperature: 100.6 }, 0)[0], /infant, urgent/, 'fever in a baby is urgent');
+  assert.equal(vitalFlags({ bloodPressure: '85/50' }, 40)[0], 'BP 85/50 — low', 'adults keep the plain wording');
 
   console.log('safety checks passed');
 } finally {
