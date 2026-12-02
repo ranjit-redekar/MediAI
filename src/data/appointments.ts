@@ -300,34 +300,41 @@ const rawAppointments: Appointment[] = [
     notes: 'Patient requested reschedule'
   },
 
-  // ── D007 Dr. Michael Brown (Pediatrics) ───────────────────────────────────
+  // ── D007 Dr. Emily Foster (Pediatrics) ───────────────────────────────────
   {
-    id: 'A038', patientId: 'P008', patientName: 'Christopher Brown',
-    doctorId: 'D007', doctorName: 'Dr. Michael Brown', specialty: 'Pediatrics',
+    // Today, and the first one waiting: a feverish toddler for the nurse to triage.
+    id: 'A097', patientId: 'P009', patientName: 'Noah Brown',
+    doctorId: 'D007', doctorName: 'Dr. Emily Foster', specialty: 'Pediatrics',
+    date: '2026-03-06', time: '09:15', status: 'Scheduled', type: 'In-Person',
+    notes: 'Fever and cough for two days'
+  },
+  {
+    id: 'A038', patientId: 'P009', patientName: 'Noah Brown',
+    doctorId: 'D007', doctorName: 'Dr. Emily Foster', specialty: 'Pediatrics',
     date: '2026-03-10', time: '09:00', status: 'Scheduled', type: 'In-Person',
     notes: 'Well-child visit — 12 month checkup'
   },
   {
     id: 'A039', patientId: 'P003', patientName: 'Emily Rodriguez',
-    doctorId: 'D007', doctorName: 'Dr. Michael Brown', specialty: 'Pediatrics',
+    doctorId: 'D007', doctorName: 'Dr. Emily Foster', specialty: 'Pediatrics',
     date: '2026-03-10', time: '10:30', status: 'Scheduled', type: 'Phone',
     notes: 'Postpartum depression screening'
   },
   {
     id: 'A040', patientId: 'P007', patientName: 'Amanda Thompson',
-    doctorId: 'D007', doctorName: 'Dr. Michael Brown', specialty: 'Pediatrics',
+    doctorId: 'D007', doctorName: 'Dr. Emily Foster', specialty: 'Pediatrics',
     date: '2026-03-11', time: '14:00', status: 'Scheduled', type: 'In-Person',
     notes: 'Vaccination schedule review'
   },
   {
-    id: 'A041', patientId: 'P008', patientName: 'Christopher Brown',
-    doctorId: 'D007', doctorName: 'Dr. Michael Brown', specialty: 'Pediatrics',
+    id: 'A041', patientId: 'P009', patientName: 'Noah Brown',
+    doctorId: 'D007', doctorName: 'Dr. Emily Foster', specialty: 'Pediatrics',
     date: '2026-02-15', time: '09:00', status: 'Completed', type: 'In-Person',
-    notes: '9-month developmental assessment'
+    notes: '11-month developmental assessment'
   },
   {
     id: 'A042', patientId: 'P002', patientName: 'Michael Chen',
-    doctorId: 'D007', doctorName: 'Dr. Michael Brown', specialty: 'Pediatrics',
+    doctorId: 'D007', doctorName: 'Dr. Emily Foster', specialty: 'Pediatrics',
     date: '2026-01-12', time: '11:00', status: 'Completed', type: 'Video',
     notes: 'Pediatric consultation for nephew'
   },
@@ -522,8 +529,8 @@ const rawAppointments: Appointment[] = [
     notes: 'First dermatology visit'
   },
   {
-    id: 'A074', patientId: 'P008', patientName: 'Christopher Brown',
-    doctorId: 'D007', doctorName: 'Dr. Michael Brown', specialty: 'Pediatrics',
+    id: 'A074', patientId: 'P009', patientName: 'Noah Brown',
+    doctorId: 'D007', doctorName: 'Dr. Emily Foster', specialty: 'Pediatrics',
     date: '2025-03-15', time: '09:00', status: 'Completed', type: 'In-Person',
     notes: 'Newborn first checkup'
   },

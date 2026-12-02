@@ -1,4 +1,4 @@
-import { avatarFor } from '../utils/avatar';
+import { avatarFor, initialsAvatar } from '../utils/avatar';
 import { shiftDemoDates } from '../utils/date';
 import { CLINICAL_DEMO_TODAY } from './demoToday';
 import type { Patient } from '../types';
@@ -563,6 +563,49 @@ const authoredPatients: Patient[] = [
           { parameter: 'Glucose (Fasting)', value: '96', unit: 'mg/dL', referenceRange: '70-100', status: 'Normal' },
           { parameter: 'Creatinine', value: '1.0', unit: 'mg/dL', referenceRange: '0.7-1.3', status: 'Normal' },
         ]
+      }
+    ]
+  },
+  {
+    // Christopher Brown's son: the paediatric bookings are his, made by his father.
+    id: 'P009',
+    name: 'Noah Brown',
+    age: 1,
+    gender: 'Male',
+    bloodGroup: 'O+',
+    allergies: [],
+    phone: '+1 (555) 890-1234',
+    email: 'chris.b@email.com',
+    address: '258 Willow Court, Austin, TX',
+    registrationDate: '2023-03-10',
+    lastVisit: '2024-02-15',
+    status: 'Active',
+    // A stock adult portrait would be wrong for a toddler.
+    avatar: initialsAvatar('Noah Brown'),
+    aiRiskScore: 8,
+    medicalHistory: [
+      {
+        id: 'MH009',
+        date: '2024-02-15',
+        visitType: 'Preventive',
+        diagnosis: 'Well-child check — 11 months, on track',
+        symptoms: [],
+        medications: ['DTaP, Hib, PCV vaccines given'],
+        doctorId: 'D007',
+        notes: 'Pulling to stand, babbling, pincer grasp. Growth along the 50th percentile. Next check at 12 months.',
+        followUpDate: '2024-03-10',
+        vitals: { heartRate: 128, temperature: 98.6, oxygenSaturation: 99, weight: 9.4, height: 74 },
+      },
+      {
+        id: 'MH009B',
+        date: '2023-03-15',
+        visitType: 'Preventive',
+        diagnosis: 'Newborn first checkup',
+        symptoms: [],
+        medications: ['Vitamin D drops 400 IU daily'],
+        doctorId: 'D007',
+        notes: 'Term baby, feeding well, regained birth weight. Jaundice resolved.',
+        vitals: { heartRate: 142, temperature: 98.4, oxygenSaturation: 98, weight: 3.6, height: 51 },
       }
     ]
   }
