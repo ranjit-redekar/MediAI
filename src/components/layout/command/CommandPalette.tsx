@@ -120,16 +120,18 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
   // Flat order matching what's rendered, so arrow keys track the visible list.
   const flat = React.useMemo(() => grouped.flatMap(([, items]) => items), [grouped]);
 
-  React.useEffect(() => {
-    if (isOpen) {
-      inputRef.current?.focus();
-    } else {
-      setQuery('');
-    }
+  // Each opening starts clean. Adjusted during render, not in an effect, so the
+  // stale list never paints first (react.dev: "storing information from previous renders").
+  const [wasOpen, setWasOpen] = React.useState(isOpen);
+  if (isOpen !== wasOpen) {
+    setWasOpen(isOpen);
+    setQuery('');
     setActiveIndex(0);
-  }, [isOpen]);
+  }
 
-  React.useEffect(() => setActiveIndex(0), [q]);
+  React.useEffect(() => {
+    if (isOpen) inputRef.current?.focus();
+  }, [isOpen]);
 
   React.useEffect(() => {
     if (!isOpen) return;
@@ -191,7 +193,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
           <input
             ref={inputRef}
             value={query}
-            onChange={e => setQuery(e.target.value)}
+            onChange={e => { setQuery(e.target.value); setActiveIndex(0); }}
             placeholder="Search patients, doctors, actions…"
             aria-label="Search patients, doctors, and actions"
             aria-autocomplete="list"
