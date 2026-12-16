@@ -1,3 +1,5 @@
+import { ExternalEhr } from '../../components/setup/Connections';
+import { useConnections } from '../../context/ConnectionsContext';
 import { Patient360 } from './Patient360';
 import React, { useState } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
@@ -44,6 +46,7 @@ export const PatientDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
+  const {config,ready,error}=useConnections();
   const { getPatient, updatePatient } = usePatients();
   const patient = getPatient(id ?? '');
   const aiInsight = db.aiInsights.find(i => i.patientId === id);
@@ -131,9 +134,9 @@ export const PatientDetail: React.FC = () => {
             </p>
           </div>
           <div className="flex items-center gap-1">
-            <GlassButton variant="primary" size="sm" aria-label="Add Record" title="Add Record" onClick={() => navigate(`/patients/${patient.id}/records/new`)}>
+            {config.internal && <GlassButton variant="primary" size="sm" aria-label="Add Record" title="Add Record" onClick={() => navigate(`/patients/${patient.id}/records/new`)}>
               <FileText className="w-4 h-4" /><span className="hidden sm:inline">Add Record</span>
-            </GlassButton>
+            </GlassButton>}
             <GlassButton variant="ghost" size="sm" aria-label="New Appointment" title="New Appointment" onClick={() => navigate(`/appointments/new?patient=${patient.id}`)}>
               <CalendarPlus className="w-4 h-4" /><span className="hidden xl:inline">New Appointment</span>
             </GlassButton>
@@ -145,6 +148,10 @@ export const PatientDetail: React.FC = () => {
         <div className="[&>*]:mt-0 [overflow-wrap:anywhere]">
           <AllergyRow allergies={patient.allergies} />
         </div>
+        {(!config.internal || config.external) && <div className="flex gap-3 items-center flex-wrap text-xs text-app-muted">
+          {!config.internal && <span>{error || (ready?'Built-in EHR · Read-only history':'Checking EHR settings…')}</span>}
+          <ExternalEhr />
+        </div>}
         <nav aria-label="Patient sections" className="flex overflow-x-auto [&>button]:shrink-0 [&>button]:flex-1 [&>button]:px-2 gap-1 rounded-xl bg-[var(--surface-2)] p-1">
           {TABS.map(tab => (
             <button

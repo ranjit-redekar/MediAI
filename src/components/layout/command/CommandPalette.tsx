@@ -1,3 +1,4 @@
+import { useConnections } from '../../../context/ConnectionsContext';
 import { NAV_BY_ID } from '../../../data/navigation';
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -43,7 +44,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
   const listRef = React.useRef<HTMLDivElement>(null);
   const [query, setQuery] = React.useState('');
   const [activeIndex, setActiveIndex] = React.useState(0);
-  const { can } = useSession();
+  const { can,role } = useSession();
+  const {config:{internal}}=useConnections();
   const { patients } = usePatients();
   const { doctors } = useDoctors();
   const { bills } = useBilling();
@@ -77,6 +79,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
       { id: 'p-settings', path: '/settings', label: 'Settings', description: 'Profile, theme, notifications', group: 'Pages', keywords: 'preferences theme appearance', icon: <SettingsIcon className="w-4 h-4 text-app-subtle" />, onSelect: go('/settings') },
     ];
 
+    if(role.id==='admin')pages.push({id:'connections',path:'/settings',label:'EHR connections',description:'Built-in and external EHR settings',group:'Pages',icon:<SettingsIcon size={16}/>,onSelect:go('/settings?tab=connections')});
     const patientItems: CommandAction[] = patients.map(p => ({
       id: `patient-${p.id}`,
       patientId: p.id,
@@ -112,7 +115,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
     })) : [];
 
     return [...quickActions, ...pages, ...patientItems, ...doctorItems, ...invoices].filter(a => can(a.path));
-  }, [go, can, patients, doctors, bills, isOpen]);
+  }, [go, can, patients, doctors, bills, isOpen,role.id]);
 
   const q = query.trim().toLowerCase();
   const filtered = React.useMemo(() => {
@@ -137,6 +140,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
         { label: 'Add record', keywords: 'new note', path: profile + '/records/new', url: profile + '/records/new', icon: Plus },
       ];
       for (const { label, keywords, path, url, icon: Icon } of options) {
+        if (!internal && path.endsWith('/records/new')) continue;
         if (!can(path) || !matches(`${identity} ${label} ${keywords}`)) continue;
         shortcuts.push({
           id: url, label: `${label} · ${patient.label}`, description: patient.description,
@@ -146,7 +150,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
       if (shortcuts.length >= 12) break;
     }
     return [...results.slice(0, 30), ...shortcuts];
-  }, [actions, q, can, go]);
+  }, [actions, q, can, go,internal]);
 
   // Ordered groups, preserving GROUP_ORDER, used for rendering headers.
   const grouped = React.useMemo(() => {

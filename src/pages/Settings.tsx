@@ -1,3 +1,5 @@
+import { Connections } from '../components/setup/Connections';
+import { Plug } from 'lucide-react';
 import { PageHeader } from '../components/ui/PageHeader';
 import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -28,6 +30,7 @@ export const Settings: React.FC = () => {
     // Plan, billing and invites belong to whoever runs the hospital.
     ...(role.id === 'admin' ? [
       { id: 'workspace', label: 'Workspace', icon: Building2 },
+      { id: 'connections', label: 'Connections', icon: Plug },
       { id: 'ai', label: 'AI instructions', icon: Sparkles },
     ] : []),
     // Demo accounts have fixed passwords; a real account can set its own.
@@ -95,6 +98,7 @@ export const Settings: React.FC = () => {
         {/* Content */}
         <div key={activeTab} className="lg:col-span-3 reveal">
           {activeTab === 'workspace' && <WorkspaceSettings />}
+          {activeTab === 'connections' && <Connections />}
           {activeTab === 'ai' && <AIInstructionsSettings />}
 
           {activeTab === 'security' && <PasswordSettings />}

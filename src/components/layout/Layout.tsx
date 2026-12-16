@@ -1,3 +1,4 @@
+import { GettingStarted } from '../setup/GettingStarted';
 import {MobileNav} from './MobileNav';
 import { useClinicalState, useClinicalStore } from '../../context/clinical';
 import React, { useEffect, useRef, useState } from 'react';
@@ -81,6 +82,7 @@ export const Layout: React.FC = () => {
             </div>
           )}
           <div className="animate-fade-in">
+            {staff && <GettingStarted/>}
             <RoleGuard>
               {(isDemo || loaded) && <Outlet />}
             </RoleGuard>

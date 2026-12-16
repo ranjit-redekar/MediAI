@@ -1,8 +1,9 @@
+import { useSearchParams } from 'react-router-dom';
 import { VisitTools } from './VisitTools';
 import { todayKey } from '../../utils/date';
 import { useClinicalState } from '../../context/clinical';
 import { usePortalRecords, usePortalNotice } from '../../hooks/usePortalRecords';
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import {
   CalendarDays, Video, MapPin, FlaskConical, Receipt, Pill,
   CheckCircle2, AlertCircle, Clock,
@@ -30,7 +31,9 @@ export const PortalHome: React.FC = () => {
 
 function PatientRecords() {
   const { role } = useSession();
-  const [tab, setTab] = useState<TabId>('visits');
+  const [params,setParams]=useSearchParams();
+  const tab=TABS.find(t=>t.id===params.get('tab'))?.id??'visits';
+  const setTab=(id:TabId)=>setParams({tab:id});
 
   const { patient, appointments, labs, bills, resultCount } = usePortalRecords();
   const today=useClinicalState().data.today??todayKey();

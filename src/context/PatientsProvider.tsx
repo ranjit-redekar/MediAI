@@ -1,3 +1,4 @@
+import { useConnections } from './ConnectionsContext';
 import { isDemo } from '../lib/supabase';
 import { useClinicalList, newId } from './clinical';
 import React, { useCallback, useMemo, useRef } from 'react';
@@ -9,6 +10,7 @@ import { PatientsContext, type PatientsContextValue } from './PatientsContext';
 
 
 export const PatientsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { config: { internal } } = useConnections();
   const [patients, setPatients] = useClinicalList('patients', seed);
 
   const getPatient = useCallback((id: string) => patients.find(p => p.id === id), [patients]);
@@ -24,19 +26,20 @@ export const PatientsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       registrationDate: todayKey(),
       lastVisit: todayKey(),
       avatar: avatarFor(data.name ?? '', isDemo ? data.gender : undefined),
-      medicalHistory: data.medicalHistory ?? []
+      medicalHistory: internal ? data.medicalHistory ?? [] : []
     } as Patient;
     setPatients(prev => [...prev, patient]);
     return patient;
-  }, [setPatients]);
+  }, [setPatients, internal]);
 
   const updatePatient = useCallback((id: string, data: Partial<Patient>) => {
     setPatients(prev => prev.map(p => {
       if (p.id !== id) return p;
       const next = { ...p, ...data };
+      if (!internal) next.medicalHistory = p.medicalHistory;
       return { ...next, avatar: avatarFor(next.name, isDemo ? next.gender : undefined) };
     }));
-  }, [setPatients]);
+  }, [setPatients, internal]);
 
 
   const value = useMemo<PatientsContextValue>(

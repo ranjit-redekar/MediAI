@@ -1,6 +1,25 @@
 # EHR synchronization design
 
-Phase 1 defines a proposed exchange format. No connection is enabled. The
+## CareConnect catalog in Settings
+
+**Settings → Connections** lists approved clinic profiles from CareConnect. The demo uses simulated selections for Epic, AdvancedMD (AMD) and Pure Psych. These examples do not imply vendor support. In connected mode only profiles returned by CareConnect are selectable. An empty clinic catalog shows disabled previews. The optional staff sign-in link remains independent of the catalog.
+
+1. Apply migrations through `20261217010000_careconnect_catalog.sql`. Deploy the Supabase function `careconnect`.
+2. Configure the function secrets `CARECONNECT_ORIGIN` (HTTPS API origin) and `CARECONNECT_BINDINGS` (JSON array). Each binding needs the MediAI workspace UUID, the authenticated administrator's Supabase user UUID, the verified CareConnect clinic UUID and the name of that administrator’s token secret. For example, replace all placeholders in this entry before deployment.
+
+   ```json
+   [{"workspaceId":"<workspace UUID>","userId":"<admin UUID>","clinicId":"<clinic UUID>","tokenEnv":"CARECONNECT_TOKEN_CLINIC_ADMIN"}]
+   ```
+
+3. Supply the referenced secret separately as an API-audience CareConnect access token for the mapped clinic admin. Operators must refresh short-lived tokens externally. No browser token forwarding or automatic token renewal is implemented.
+4. Publish approved profiles using CareConnect’s registry and `EHR_PROFILES`. Refresh the catalog in MediAI after changes. No MediAI code change is required to display new providers.
+5. Enable External EHR and save. Selecting or disabling a profile requires confirmation and applies to the entire CareConnect clinic. The master switch gates selection and metadata checks in MediAI. It does not remove shared selections. A changed target requires review of the new revision.
+
+The bridge uses the clinic-scoped list, selection and metadata check endpoints. A successful metadata check does not establish patient access. No clinical records are sent or imported. Run `node tests/careconnect.check.mjs` to exercise the bridge against simulated responses.
+
+## Planned record exchange
+
+Phase 1 defines a proposed exchange format. Clinical synchronization remains disabled. The
 [contract](../src/integrations/clinicalContract.ts) is independent of React and
 database types. The [field inventory](../src/integrations/clinicalMapping.ts)
 classifies the current MediAI collections and selected nested models. TypeScript

@@ -1,3 +1,4 @@
+import { useConnections } from './ConnectionsContext';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { buildPatientActions, buildStockActions } from '../data/aiActions';
 import { ownsAction } from '../data/accessRoles';
@@ -61,6 +62,7 @@ export const AIActionsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   // ponytail: drafts built from local state (stock, visits, follow-ups, no-shows,
   // results) are demo-only until those records live in the database — decide_action
   // needs an ai_actions row, so the server must draft them there.
+  const {config:{internal}}=useConnections();
   const actions = useMemo(() => {
     const today = todayKey();
     // One planner for every booking draft, so no two drafts offer the same slot.
@@ -78,8 +80,8 @@ export const AIActionsProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const live = [...rows, ...derived];
     const ids = new Set(live.map(a => a.id));
     const all = [...live, ...Object.values(decided).filter(a => !ids.has(a.id))];
-    return all.map(a => (edits[a.id] ? { ...a, ...edits[a.id] } : a));
-  }, [rows, medicines, edits, decided, visits, patients, tests, appointments, doctors, former, bills]);
+    return all.filter(a=>internal || !a.record).map(a => (edits[a.id] ? { ...a, ...edits[a.id] } : a));
+  }, [internal, rows, medicines, edits, decided, visits, patients, tests, appointments, doctors, former, bills]);
   const { role, workspaceId } = useSession();
   const { toast } = useToast();
 

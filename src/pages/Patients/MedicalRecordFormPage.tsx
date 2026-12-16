@@ -1,3 +1,4 @@
+import { useConnections } from '../../context/ConnectionsContext';
 import { useClinicalStore } from '../../context/clinical';
 import React from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -15,6 +16,12 @@ export const MedicalRecordFormPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const { getPatient, updatePatient } = usePatients();
   const patient = id ? getPatient(id) : undefined;
+
+  const {config,ready,error}=useConnections();
+  if(!config.internal)return <div className="space-y-3">
+    <h1 className="section-title">{error || (ready?'Built-in EHR filing is disabled':'Checking EHR settings…')}</h1>
+    <button className="ops-pill" onClick={()=>navigate('/patients/'+id)}>Back to patient</button>
+  </div>;
 
   const handleSubmit = async (record: Partial<MedicalRecord>) => {
     if (!patient) return;

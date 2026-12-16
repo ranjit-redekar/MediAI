@@ -39,7 +39,7 @@ jobs:
         run: node tests/copilot.check.mjs
 
       - name: Operations and screen rendering checks
-        run: node tests/operations.check.mjs && node tests/screens.check.mjs
+        run: node tests/operations.check.mjs && node tests/screens.check.mjs && node tests/careconnect.check.mjs
 
       - name: Build
         run: npm run build

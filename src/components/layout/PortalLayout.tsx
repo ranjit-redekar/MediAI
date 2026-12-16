@@ -1,3 +1,4 @@
+import { GettingStarted } from '../setup/GettingStarted';
 import React, { useState } from 'react';
 import { Navigate, Outlet, useNavigate } from 'react-router-dom';
 import { Brain, Sparkles, LogOut, Moon, Sun, ChevronDown } from 'lucide-react';
@@ -103,6 +104,7 @@ export const PortalLayout: React.FC = () => {
 
       <main id="portal-content" tabIndex={-1} className="flex-1 p-4 sm:p-6 focus:outline-none">
         <div className="max-w-4xl mx-auto animate-fade-in">
+          {role.shell==='patient' && <GettingStarted/>}
           <Outlet />
         </div>
       </main>

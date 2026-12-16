@@ -1,3 +1,4 @@
+import { ConnectionsProvider } from './context/ConnectionsProvider';
 import { OperationsProvider } from './context/OperationsProvider';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -22,11 +23,13 @@ createRoot(document.getElementById('root')!).render(
     <ThemeProvider>
       <ToastProvider>
         <SessionProvider>
-          <ClinicalProviders>
-            <OperationsProvider>
-              <App />
-            </OperationsProvider>
-          </ClinicalProviders>
+          <ConnectionsProvider>
+            <ClinicalProviders>
+              <OperationsProvider>
+                <App />
+              </OperationsProvider>
+            </ClinicalProviders>
+          </ConnectionsProvider>
         </SessionProvider>
       </ToastProvider>
     </ThemeProvider>

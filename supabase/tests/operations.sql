@@ -12,6 +12,38 @@ begin
  insert into public.patients(workspace_id,id,full_name) values(w,person,'Test'),(w,dependent,'Family');
  insert into public.patient_accounts values(w,pt,person);
  perform set_config('request.jwt.claim.sub',a::text,true);
+ assert public.ehr_settings(w)='{"internal":true,"external":false,"url":"","version":0}'::jsonb;
+ snapshot:=public.configure_ehr(w,true,true,'https://records.example.org/sign-in',0);
+ assert snapshot->>'external'='true' and snapshot->>'internal'='true';
+ begin
+  perform public.configure_ehr(w,false,false,'',0);
+  raise exception 'Stale EHR configuration accepted';
+ exception when raise_exception then if sqlerrm not like 'Connections changed%' then raise; end if; end;
+ begin
+  perform public.configure_ehr(w,true,true,'http://records.example.org',1);
+  raise exception 'Insecure URL accepted';
+ exception when check_violation then null; end;
+ insert into private.clinical_entries(ws,entity,key,patient,body) values(w,'records','existing',person,'{"id":"existing"}');
+ snapshot:=public.configure_ehr(w,false,true,'',1);
+ assert snapshot->>'url'='';
+ assert snapshot->>'external'='true' and snapshot->>'internal'='false';
+ assert exists(select from private.clinical_entries where ws=w and entity='records' and key='existing');
+ begin
+  insert into private.clinical_entries(ws,entity,key,patient,body) values(w,'records','blocked',person,'{"id":"blocked"}');
+  raise exception 'Disabled chart accepted write';
+ exception when raise_exception then if sqlerrm not like 'Built-in EHR%' then raise; end if; end;
+ insert into public.ai_actions(workspace_id,kind,label,detail,payload) values(w,'record','Sign visit','Test','{"op":"file"}');
+ assert not found;
+ insert into public.ai_actions(workspace_id,kind,label,detail,payload) values(w,'record','Review lab','Test','{"op":"release"}');
+ assert found;
+ snapshot:=public.configure_ehr(w,false,false,'',2);
+ assert snapshot->>'external'='false' and snapshot->>'internal'='false';
+ snapshot:=public.configure_ehr(w,true,false,'',3);
+ insert into private.clinical_entries(ws,entity,key,patient,body) values(w,'records','restored',person,'{"id":"restored"}');
+ begin
+  perform public.configure_ehr(other_ws,true,true,'https://example.org',0);
+  raise exception 'Cross-hospital change allowed';
+ exception when insufficient_privilege then null; end;
  perform public.change_bed(w,'North / 1',0,'Available',null);
  perform public.change_bed(w,'North / 2',0,'Available',null);
  perform public.change_bed(w,'North / 1',1,'Occupied',person);
@@ -35,6 +67,14 @@ begin
  (w,'appointments','A1',person,jsonb_build_object('id','A1','status','Scheduled','date',private.hospital_today(w),'time','09:00','doctorId','1')),
  (w,'appointments','A2',dependent,jsonb_build_object('id','A2','status','Scheduled','date',private.hospital_today(w),'time','10:00','doctorId','2','notes','private'));
  perform set_config('request.jwt.claim.sub',pt::text,true);
+ begin
+  perform public.configure_ehr(w,false,false,'',4);
+  raise exception 'Patient changed EHR settings';
+ exception when insufficient_privilege then null; end;
+ begin
+  perform public.ehr_settings(w);
+  raise exception 'Patient read EHR settings';
+ exception when insufficient_privilege then null; end;
  assert not public.reserve_report(w);
  assert not (public.operations(w) ? 'audit');
  assert not (public.operations(w) ? 'beds');

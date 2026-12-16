@@ -111,6 +111,17 @@ Three details worth calling out:
 
 Switch roles from the account menu without signing out, which makes the differences easy to demo.
 
+## Onboarding and EHR connections
+
+The web app shows a role-specific guide on each user's home screen. **Start tour** opens the actual work screens. Save edits on each screen before marking a step done. Steps can be skipped or revisited from **Checklist**. Progress is kept in this browser by hospital, role and connected account. Replay the tour in Settings or, for patients, in the portal.
+
+Hospital administrators manage both switches in **Settings → Connections**. They work independently.
+
+- **Built-in EHR** defaults to on. Turning it off blocks new chart entries and signed visit filing. Existing history remains readable. Visit operations, lab reviews, scheduling and billing continue. Pending chart filing drafts are hidden until re-enabled.
+- **External EHR** defaults to off. Turn it on and save to select multiple [CareConnect profiles](docs/ehr-sync.md). Optionally set a fixed HTTPS sign-in URL to show an external link on staff patient profiles. The link opens without a referrer, credentials or patient parameters. This does not implement single sign-on, FHIR synchronization or data import.
+
+Apply migrations through `20261217010000_careconnect_catalog.sql` for connected use. Connected settings are hospital-wide, versioned and audited. Missing configuration access disables filing in the web app until settings can load. Demo settings use browser storage and are cleared at demo logout. Use synthetic data only.
+
 ## Web operations
 
 Use synthetic data throughout. The default demo keeps records and notification read state in memory. Dashboard layout and alert thresholds are device preferences. The new screens are in the web app, including its small-screen layout.
