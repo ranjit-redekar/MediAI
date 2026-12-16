@@ -96,7 +96,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, isCompact, on
             <div key={section.id}>
               {/* A heading over one link is noise: lab staff would read "Departments › Laboratory". */}
               {!isCompact && section.items.length > 1 && (
-                <p className="px-3 text-[11px] uppercase tracking-wider font-semibold text-app-subtle mb-2">
+                <p className="px-3 text-xs uppercase tracking-widest font-semibold text-app-subtle mb-2">
                   {section.title}
                 </p>
               )}
@@ -109,10 +109,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, isCompact, on
                       title={item.label}
                       className={({ isActive }) =>
                         cn(
-                          'flex items-center rounded-lg transition-colors text-sm',
+                          'flex items-center rounded-xl transition-colors text-sm focus-ring',
                           isCompact ? 'justify-center h-11 w-11 mx-auto' : 'gap-3 px-3 h-10',
                           isActive
-                            ? 'bg-primary/15 text-app font-semibold'
+                            ? 'bg-primary/10 text-app font-semibold shadow-[inset_3px_0_var(--primary)] [&>svg]:text-primary-light'
                             : 'text-app-muted hover:bg-[var(--surface-2)] hover:text-app'
                         )
                       }
@@ -120,7 +120,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose, isCompact, on
                       <item.icon className="w-[18px] h-[18px] flex-shrink-0" />
                       {!isCompact && <span className="flex-1 truncate">{item.label}</span>}
                       {!isCompact && navBadgeCounts[item.id] > 0 && (
-                        <span className="ml-auto px-1.5 min-w-[20px] text-center py-0.5 text-[11px] font-medium rounded-full bg-[var(--surface-3)] text-app-muted">
+                        <span className="ml-auto px-1.5 min-w-[20px] text-center py-0.5 text-xs font-medium rounded-full bg-[var(--surface-3)] text-app-muted">
                           {navBadgeCounts[item.id]}
                         </span>
                       )}

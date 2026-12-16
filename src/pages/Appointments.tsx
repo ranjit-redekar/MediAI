@@ -11,6 +11,10 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { SearchInput } from '../components/ui/SearchInput';
 import { DeleteConfirmModal } from '../components/ui/DeleteConfirmModal';
 import { EmptyState } from '../components/ui/EmptyState';
+import { BookingRequest } from '../components/calendar/BookingRequest';
+import { useAIActions } from '../context/AIActionsContext';
+import { useSession } from '../context/SessionContext';
+import { DRAFT_ROLES } from '../data/accessRoles';
 import { CalendarView } from '../components/calendar/CalendarView';
 import { cn } from '../utils/cn';
 import { useAppointments } from '../context/AppointmentsContext';
@@ -27,6 +31,9 @@ const TYPE_CONFIG = {
 export const Appointments: React.FC = () => {
   const navigate = useNavigate();
   const { appointments, removeAppointment } = useAppointments();
+  const { reload } = useAIActions();
+  const { isDemo, workspaceId, role } = useSession();
+  const live = !isDemo;
   const { patients } = usePatients();
   const [viewMode, setViewMode] = useState<'calendar' | 'list'>('calendar');
 
@@ -91,10 +98,11 @@ export const Appointments: React.FC = () => {
   }), [filteredAppointments]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
+        department="appointments"
         title="Appointments"
-        subtitle="Manage patient appointments"
+        subtitle={live ? 'Hospital bookings · times shown in hospital local time' : 'Manage patient appointments'}
         actions={
           <>
             <div className="flex items-center bg-[var(--surface-2)] border border-[var(--border)] rounded-xl p-1">
@@ -117,12 +125,17 @@ export const Appointments: React.FC = () => {
                 <List className="w-4 h-4" /> List
               </button>
             </div>
+            {live && <GlassButton onClick={() => void reload()}>Refresh</GlassButton>}
             <GlassButton variant="primary" onClick={() => navigate('/appointments/new')}>
               <Plus className="w-4 h-4" /> New
             </GlassButton>
           </>
         }
       />
+
+      {live && workspaceId && DRAFT_ROLES.has(role.id) && (
+        <BookingRequest key={workspaceId} workspaceId={workspaceId} />
+      )}
 
       {/* Calendar View */}
       {viewMode === 'calendar' ? (
@@ -204,8 +217,8 @@ export const Appointments: React.FC = () => {
               <EmptyState
                 icon={CalendarDays}
                 title="No appointments found"
-                description="Nothing matches the current filters. Widen the date range or clear the filters to see the full schedule."
-                action={{ label: "Book appointment", onClick: () => navigate("/appointments/new"), icon: Plus }}
+                description={live && !appointments.length ? 'Confirmed hospital bookings will appear here.' : 'Clear the filters to see the full schedule.'}
+                action={live ? undefined : { label: "Book appointment", onClick: () => navigate("/appointments/new"), icon: Plus }}
               />
             </GlassCard>
           ) : (
@@ -256,8 +269,10 @@ export const Appointments: React.FC = () => {
                           </td>
                           <td className="px-5 py-3">
                             <div className="flex items-center justify-end gap-1">
+                              {apt.slotId ? <span className="text-xs text-app-muted">Hospital booking</span> : <>
                               <button onClick={() => openEditModal(apt)} title="Edit" className="p-2 rounded-lg hover:bg-[var(--surface-3)] text-app-subtle hover:text-app transition-colors"><Edit className="w-4 h-4" /></button>
                               <button onClick={() => openDeleteModal(apt)} title="Delete" className="p-2 rounded-lg hover:bg-red-500/15 text-app-subtle hover:text-red-400 transition-colors"><Trash2 className="w-4 h-4" /></button>
+                              </>}
                             </div>
                           </td>
                         </tr>

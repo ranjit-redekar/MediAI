@@ -23,7 +23,7 @@ export const SearchInput: React.FC<SearchInputProps> = ({ width = 'full', classN
     <input
       type="search"
       className={cn(
-        'w-full h-11 rounded-xl glass-input border pl-10 pr-4 text-sm text-app',
+        'w-full h-11 rounded-xl glass-input border pl-10 pr-4 text-base sm:text-sm text-app',
         'outline-none transition-all duration-200 focus-ring focus:border-[var(--border-strong)]',
         className
       )}

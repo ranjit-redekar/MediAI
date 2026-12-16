@@ -17,11 +17,12 @@ export function ActionCard({ action }: { action: AIAction }) {
       <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
         <Badge label={action.kind} color={c.primary} />
         {action.requiresClinician ? <Badge label="Clinician sign-off" color={c.warning} /> : null}
-        <Badge label={`${Math.round(action.confidence)}% confident`} color={c.muted} />
+        {action.confidence > 0 ? <Badge label={`${Math.round(action.confidence)}% confident`} color={c.muted} /> : null}
       </View>
       <Text style={{ color: c.text, fontSize: 16, fontWeight: '600' }}>{action.label}</Text>
       <Text style={{ color: c.muted }}>{action.patientName}</Text>
       <Text style={{ color: c.text }}>{action.detail}</Text>
+      {action.booking && action.oneAtATime ? <Text style={{ color: c.muted }}>Requested · {action.source}</Text> : null}
 
       <Pressable onPress={() => setShowWhy(v => !v)} accessibilityRole="button" hitSlop={8}>
         <Text style={{ color: c.primary, fontWeight: '500' }}>{showWhy ? 'Hide reasoning' : 'Why this?'}</Text>
@@ -40,7 +41,7 @@ export function ActionCard({ action }: { action: AIAction }) {
       ) : (
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Text style={{ color: status === 'approved' ? c.success : c.muted, fontWeight: '600' }}>
-            {status === 'approved' ? `Approved · ${action.minutesSaved} min saved` : 'Dismissed'}
+            {status === 'approved' ? action.booking ? 'Booked' : `Approved · ${action.minutesSaved} min saved` : 'Dismissed'}
           </Text>
           <Pressable onPress={() => reset(action.id)} accessibilityRole="button" hitSlop={8}>
             <Text style={{ color: c.primary, fontWeight: '600' }}>Undo</Text>

@@ -1,6 +1,7 @@
-name: Deploy to GitHub Pages
+name: Validate MediAI and deploy the preview
 
 on:
+  pull_request:
   push:
     branches: [main]
   # Lets you re-run a deploy from the Actions tab without a new commit.
@@ -9,13 +10,11 @@ on:
 # GITHUB_TOKEN needs these to publish to Pages.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 # Never run two deploys at once; let an in-flight one finish rather than
 # cancelling it half-published.
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -28,41 +27,80 @@ jobs:
         with:
           node-version: 22
 
-      # Vite 8 uses rolldown, whose native binding is an optional dependency
-      # resolved per platform. npm only records the binding for the machine the
-      # lockfile was generated on — this one is macOS — so installing from it on
-      # Linux leaves @rolldown/binding-linux-x64-gnu missing and `vite build`
-      # fails. Resolving without the lockfile lets npm pick the runner's binary.
-      #
-      # Vite is pinned to an exact version in package.json so dropping the
-      # lockfile cannot drift us onto a different beta.
-      - name: Install dependencies
-        run: |
-          rm -f package-lock.json
-          npm install --no-audit --no-fund
-
-      - name: Type check
-        run: npx tsc -b
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
 
       # Allergy, pregnancy, role and booking rules: a failure here stops the deploy.
       - name: Safety checks
         run: node tests/safety.check.mjs
 
+      - name: Copilot scope and conversation checks
+        run: node tests/copilot.check.mjs
+
+      - name: Operations and screen rendering checks
+        run: node tests/operations.check.mjs && node tests/screens.check.mjs
+
       - name: Build
         run: npm run build
 
-      - uses: actions/configure-pages@v5
-
       - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
         with:
           path: dist
 
+  mobile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - run: npm ci
+        working-directory: mobile
+      - run: npm run typecheck
+        working-directory: mobile
+      - run: npm run lint
+        working-directory: mobile
+
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx supabase start
+      - run: node supabase/tests/tenancy.check.mjs
+      - name: Check operations and family access
+        run: docker exec -i supabase_db_MediAI-new psql -U postgres -v ON_ERROR_STOP=1 < supabase/tests/operations.sql
+      - name: Check drafting against a local stub
+        run: |
+          printf '%s\n' 'ANTHROPIC_API_KEY=stub' 'ANTHROPIC_BASE_URL=http://host.docker.internal:54499' > "$RUNNER_TEMP/draft.env"
+          npx supabase functions serve --env-file "$RUNNER_TEMP/draft.env" > "$RUNNER_TEMP/edge.log" 2>&1 &
+          curl --retry 30 --retry-delay 2 --retry-connrefused --retry-all-errors --fail -X OPTIONS http://127.0.0.1:54421/functions/v1/draft-actions
+          node supabase/tests/draft-actions.check.mjs
+      - if: always()
+        run: npx supabase stop --no-backup
+
   deploy:
-    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [build, mobile, database]
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - uses: actions/configure-pages@v5
       - id: deployment
         uses: actions/deploy-pages@v4

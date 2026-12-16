@@ -31,6 +31,10 @@ const ForgotPassword = lazy(() => import('./pages/ForgotPassword').then(m => ({ 
 const NotFound = lazy(() => import('./pages/NotFound').then(m => ({ default: m.NotFound })));
 const PortalHome = lazy(() => import('./pages/Portal/PortalHome').then(m => ({ default: m.PortalHome })));
 
+const Analytics = lazy(() => import('./pages/Analytics'));
+const Queue = lazy(() => import('./pages/Queue'));
+const Beds = lazy(() => import('./pages/Beds'));
+const Command = lazy(() => import('./pages/Command'));
 function App() {
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL}>
@@ -47,6 +51,10 @@ function App() {
 
           <Route path="/" element={<RequireAuth><Layout /></RequireAuth>}>
             <Route index element={<Dashboard />} />
+            <Route path="command" element={<Command />} />
+            <Route path="beds" element={<Beds />} />
+            <Route path="queue" element={<Queue />} />
+            <Route path="analytics" element={<Analytics />} />
             <Route path="patients" element={<PatientList />} />
             <Route path="patients/new" element={<PatientFormPage />} />
             <Route path="patients/:id" element={<PatientDetail />} />

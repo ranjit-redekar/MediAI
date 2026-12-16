@@ -6,6 +6,7 @@
  * Imports only drugSafety.ts, which imports nothing: the Edge Function (Deno)
  * uses this, and tests load it from Node.
  */
+import { LAB_CATALOG, testDefinition } from './labCatalog.ts';
 import { allergyConflict } from './drugSafety.ts';
 
 /** Patient kinds only; stock drafts come from inventory, not from a patient. */
@@ -32,6 +33,7 @@ export interface PatientSummary {
 
 export interface Draft {
   kind: PatientKind;
+  lab_test?: string;
   label: string;
   detail: string;
   rationale: string;
@@ -49,15 +51,16 @@ export const DRAFTS_SCHEMA = {
       items: {
         type: 'object',
         properties: {
-          kind: { type: 'string', enum: [...PATIENT_KINDS] },
-          label: { type: 'string', description: 'What will happen, in a few words: "Book cardiology consult".' },
+          kind: { type: 'string', enum: PATIENT_KINDS.filter(k => k !== 'appointment' && k !== 'referral') },
+          lab_test: { type: 'string', enum: ['', ...LAB_CATALOG.map(t => t.name)], description: 'One exact catalogue test for a lab draft. Empty for other kinds.' },
+          label: { type: 'string', description: 'What will happen, in a few words.' },
           detail: { type: 'string', description: 'The pre-filled specifics a person would otherwise type.' },
           rationale: { type: 'string', description: 'Why these specifics, citing the patient data used.' },
           source: { type: 'string', description: 'The finding in the record this draft responds to.' },
           confidence: { type: 'integer', description: '0-100.' },
           minutes_saved: { type: 'integer', description: 'Manual minutes this saves if approved.' },
         },
-        required: ['kind', 'label', 'detail', 'rationale', 'source', 'confidence', 'minutes_saved'],
+        required: ['kind', 'lab_test', 'label', 'detail', 'rationale', 'source', 'confidence', 'minutes_saved'],
         additionalProperties: false,
       },
     },
@@ -83,12 +86,17 @@ export function validDrafts(output: unknown, allergies: string[] = []): Draft[] 
   return items.flatMap(raw => {
     const d = raw as Record<string, unknown>;
     if (!PATIENT_KINDS.includes(d?.kind as PatientKind)) return [];
+    // Booking proposals require a verified patient and a slot from booking_options.
+    if (d.kind === 'appointment' || d.kind === 'referral') return [];
+    const lab = d.kind === 'lab' ? testDefinition(clip(d.lab_test, 120)) : undefined;
+    if (d.kind === 'lab' && !lab) return [];
     const label = clip(d.label, 200);
     const detail = clip(d.detail, 2000);
     if (!label || !detail) return [];
     if (d.kind === 'medication' && allergyConflict(`${label} ${detail}`, allergies)) return [];
     return [{
       kind: d.kind as PatientKind,
+      lab_test: lab?.name,
       label,
       detail,
       rationale: clip(d.rationale, 2000),
@@ -108,6 +116,7 @@ export function patientMessage(p: PatientSummary, today: string): string {
   return [
     `Today is ${today}. Draft the follow-up work for this patient, for staff to approve.`,
     'Return only drafts that the record supports; an empty list is a valid answer.',
+    'Omit bookings and referrals. They require a separate scheduling request.',
     'Never draft a medication the patient is allergic to, and if allergies are not recorded, say so in any medication draft.',
     '',
     '<patient_record>',

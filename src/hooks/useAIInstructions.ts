@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useSession } from '../context/SessionContext';
 import { supabase } from '../lib/supabase';
+import { DEMO_WORKSPACE } from '../data/workspace';
 
 export interface InstructionVersion {
   version: number;
@@ -21,7 +22,7 @@ const DEMO_SEED: InstructionVersion[] = [{
     'Handoff notes: situation, background, assessment, recommendation — four short lines.',
   ].join('\n'),
   note: 'Initial setup',
-  authorName: 'Rohan Desai',
+  authorName: DEMO_WORKSPACE.adminName,
   createdAt: '2026-01-05T09:30:00.000Z',
 }];
 

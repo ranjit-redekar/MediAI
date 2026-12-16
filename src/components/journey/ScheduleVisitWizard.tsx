@@ -1,3 +1,4 @@
+import { useClinicalStore } from '../../context/clinical';
 import { createPortal } from 'react-dom';
 import React from 'react';
 import {
@@ -59,6 +60,7 @@ const newPatientRecord = (input: typeof emptyNewPatient): Partial<Patient> => ({
 });
 
 export const ScheduleVisitWizard: React.FC<ScheduleVisitWizardProps> = ({ open, onClose }) => {
+  const store = useClinicalStore();
   const { addWalkIn } = useJourney();
   const { patients, addPatient } = usePatients();
   const [step, setStep] = React.useState(0);
@@ -109,7 +111,7 @@ export const ScheduleVisitWizard: React.FC<ScheduleVisitWizardProps> = ({ open, 
 
   const summaryName = mode === 'new' ? newPatient.name.trim() : selectedPatient?.name ?? '';
 
-  const confirm = () => {
+  const confirm = async () => {
     const patient = mode === 'new' ? addPatient(newPatientRecord(newPatient)) : selectedPatient;
     if (!patient) return;
     // Walk-ins are already here: arrival time is stamped as they're added.
@@ -124,7 +126,7 @@ export const ScheduleVisitWizard: React.FC<ScheduleVisitWizardProps> = ({ open, 
       scheduledTime: clockNow().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       priority
     });
-    close();
+    if (await store.flush()) close();
   };
 
   // Portalled to <body>: rendered inside a page, a `space-y-*` parent gives the

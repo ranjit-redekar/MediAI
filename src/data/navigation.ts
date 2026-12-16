@@ -1,4 +1,8 @@
 import {
+  PanelsTopLeft,
+  BedDouble,
+  ListOrdered,
+  ChartColumn,
   LayoutDashboard, Users, UserRound, Calendar, Route, UserCog, CreditCard,
   Pill, FlaskConical, Settings,
 } from 'lucide-react';
@@ -21,6 +25,10 @@ export const clinicalNav: NavItem[] = [
 ];
 
 export const departmentNav: NavItem[] = [
+  { id: 'command', label: 'Command center', icon: PanelsTopLeft, path: '/command' },
+  { id: 'beds', label: 'Bed management', icon: BedDouble, path: '/beds' },
+  { id: 'queue', label: 'Patient queue', icon: ListOrdered, path: '/queue' },
+  { id: 'analytics', label: 'Analytics', icon: ChartColumn, path: '/analytics' },
   { id: 'pharmacy', label: 'Pharmacy', icon: Pill, path: '/pharmacy' },
   { id: 'laboratory', label: 'Laboratory', icon: FlaskConical, path: '/laboratory' },
 ];

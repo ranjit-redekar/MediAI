@@ -1,11 +1,7 @@
+import { usePortalRecords } from '@shared/hooks/usePortalRecords';
 import React, { useMemo } from 'react';
 import { Alert, ScrollView, Text, View } from 'react-native';
 import { Stack } from 'expo-router';
-import { useAppointments } from '@shared/context/AppointmentsContext';
-import { usePatients } from '@shared/context/PatientsContext';
-import { useLab } from '@shared/context/LabContext';
-import { bills } from '@shared/data/billing';
-import { PORTAL_PATIENT_ID } from '@shared/data/accessRoles';
 import { fromDateKey, todayKey } from '@shared/utils/date';
 import { useSession } from '@/context/SessionContext';
 import { SignOutButton } from '@/components/SignOutButton';
@@ -17,12 +13,8 @@ const demoNotice = (title: string, body: string) => Alert.alert(title, body);
 
 export default function PortalHome() {
   const c = useColors();
-  const { role } = useSession();
-  const patient = usePatients().getPatient(PORTAL_PATIENT_ID);
-  const { appointments } = useAppointments();
-  const { tests } = useLab();
-
-  const mine = useMemo(() => appointments.filter(a => a.patientId === PORTAL_PATIENT_ID), [appointments]);
+  const { role, isDemo } = useSession();
+  const { patient, appointments: mine, resultCount, bills } = usePortalRecords();
   const next = useMemo(() => {
     const today = todayKey();
     return mine
@@ -33,8 +25,7 @@ export default function PortalHome() {
     () => mine.filter(a => a.status !== 'Scheduled').sort((a, b) => b.date.localeCompare(a.date)),
     [mine],
   );
-  const resultCount = tests.filter(t => t.patientId === PORTAL_PATIENT_ID).length;
-  const due = bills.filter(b => b.patientId === PORTAL_PATIENT_ID && b.status !== 'Paid').reduce((s, b) => s + b.total, 0);
+  const due = bills.filter(b => b.status !== 'Paid').reduce((s, b) => s + b.total, 0);
   const prescriptions = [...new Set((patient?.medicalHistory ?? []).flatMap(r => r.medications))].length;
 
   const stat = (label: string, value: string, color = c.text) => (
@@ -61,7 +52,7 @@ export default function PortalHome() {
               {fromDateKey(next.date).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}
               {' · '}{next.time} · {next.type}
             </Text>
-            <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
+            {isDemo && <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
               <Button
                 label="Reschedule" variant="ghost"
                 onPress={() => demoNotice('Reschedule requested', 'The clinic will confirm a new slot shortly.')}
@@ -69,14 +60,14 @@ export default function PortalHome() {
               {next.type === 'Video' ? (
                 <Button label="Join call" onPress={() => demoNotice('Video room', 'Your clinician will join at the scheduled time.')} />
               ) : null}
-            </View>
+            </View>}
           </Card>
         ) : (
           <Card>
             <Empty title="No upcoming appointments" body="When your clinic books your next visit, it appears here." />
-            <View style={{ flexDirection: 'row' }}>
+            {isDemo && <View style={{ flexDirection: 'row' }}>
               <Button label="Request an appointment" onPress={() => demoNotice('Request sent', 'The clinic will contact you to confirm a time.')} />
-            </View>
+            </View>}
           </Card>
         )}
 
@@ -86,13 +77,13 @@ export default function PortalHome() {
           {stat('Amount due', `$${due.toFixed(2)}`, due > 0 ? c.warning : c.success)}
         </View>
 
-        <Card>
+        {isDemo && <Card>
           <Text style={{ color: c.text, fontWeight: '600' }}>Have a question about your care?</Text>
           <Text style={{ color: c.muted }}>Message your care team — replies usually arrive within a working day.</Text>
           <View style={{ flexDirection: 'row' }}>
             <Button label="Message care team" variant="ghost" onPress={() => demoNotice('Message sent', 'Your care team will reply shortly.')} />
           </View>
-        </Card>
+        </Card>}
 
         <Text style={h}>Past visits</Text>
         {past.length ? past.map(a => (

@@ -39,7 +39,7 @@ export const FormPageLayout: React.FC<FormPageLayoutProps> = ({
     <div className="max-w-4xl mx-auto space-y-6">
       <button
         onClick={() => navigate(backTo)}
-        className="flex items-center gap-2 text-sm text-white/60 hover:text-white transition-colors"
+        className="flex items-center gap-2 text-sm text-app-muted hover:text-app transition-colors focus-ring rounded"
       >
         <ArrowLeft className="w-4 h-4" />
         {backLabel}
@@ -52,8 +52,8 @@ export const FormPageLayout: React.FC<FormPageLayoutProps> = ({
           </div>
         )}
         <div>
-          <h1 className="text-2xl font-bold text-white">{title}</h1>
-          {subtitle && <p className="text-white/60 text-sm mt-0.5">{subtitle}</p>}
+          <h1 className="page-title">{title}</h1>
+          {subtitle && <p className="text-app-muted text-sm mt-1">{subtitle}</p>}
         </div>
       </div>
 
@@ -69,9 +69,9 @@ export const FormSection: React.FC<{ title: string; description?: string; childr
   title, description, children, className
 }) => (
   <div className={cn('space-y-4', className)}>
-    <div className="border-b border-white/10 pb-2">
-      <h3 className="text-sm font-semibold text-white uppercase tracking-wide">{title}</h3>
-      {description && <p className="text-xs text-white/40 mt-0.5">{description}</p>}
+    <div className="border-b border-line pb-2">
+      <h3 className="section-title">{title}</h3>
+      {description && <p className="text-sm text-app-muted mt-1">{description}</p>}
     </div>
     {children}
   </div>

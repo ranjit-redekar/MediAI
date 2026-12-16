@@ -1,3 +1,4 @@
+import { PageHeader } from '../components/ui/PageHeader';
 import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
@@ -40,11 +41,8 @@ export const Settings: React.FC = () => {
   const setActiveTab = (id: string) => setParams({ tab: id }, { replace: true });
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-1">
-        <h1 className="text-2xl sm:text-[28px] font-bold text-app tracking-tight">Settings</h1>
-        <p className="text-app-muted">Manage your account preferences</p>
-      </div>
+    <div className="space-y-5">
+      <PageHeader department="settings" title="Settings" subtitle="Account and workspace preferences" />
       <GlassCard className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
           <img

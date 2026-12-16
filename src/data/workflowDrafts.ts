@@ -123,12 +123,12 @@ export function patientNoteFor(test: LabTest): string {
   const off = (test.results ?? []).filter(r => r.status !== 'Normal');
   const critical = off.filter(r => r.status === 'Critical');
   if (critical.length) {
-    return `One or more results need prompt attention (${critical.map(r => r.parameter).join(', ')}). Your care team will contact you today.`;
+    return `One or more results need prompt attention (${critical.map(r => r.parameter).join(', ')}).`;
   }
   if (off.length) {
-    return `Some results are outside the usual range (${off.map(r => r.parameter).join(', ')}). ${test.doctorName} will go through what this means with you.`;
+    return `Some results are outside the usual range (${off.map(r => r.parameter).join(', ')}).`;
   }
-  return 'All results are within the usual range. No action is needed.';
+  return 'All results are within the usual range.';
 }
 
 /**

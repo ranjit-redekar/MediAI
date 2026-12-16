@@ -55,7 +55,7 @@ export const DEMO_WORKSPACE: Workspace = {
   facilityType: 'hospital',
   planId: 'growth',
   trialEndsAt: null,
-  adminName: 'Rohan Desai',
+  adminName: 'Ranjit R',
   adminEmail: 'admin@mediai.com',
   invites: [],
 };

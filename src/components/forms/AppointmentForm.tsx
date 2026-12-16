@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { GlassInput } from '../ui/GlassInput';
 import { GlassSelect } from '../ui/GlassSelect';
 import { GlassButton } from '../ui/GlassButton';
@@ -13,7 +13,7 @@ interface AppointmentFormProps {
   appointment?: Appointment;
   onSubmit: (appointment: Partial<Appointment>) => void;
   /** A new booking opened from a patient, doctor or calendar day starts filled in. */
-  prefill?: { patientId?: string; doctorId?: string; date?: string };
+  prefill?: { patientId?: string; doctorId?: string; date?: string; time?: string };
   onCancel: () => void;
 }
 
@@ -40,29 +40,23 @@ export const AppointmentForm: React.FC<AppointmentFormProps> = ({
   const { doctors } = useDoctors();
   const prePatient = patients.find(p => p.id === prefill?.patientId);
   const preDoctor = doctors.find(d => d.id === prefill?.doctorId);
-  const [formData, setFormData] = useState<Partial<Appointment>>({
+  const [formData, setFormData] = useState<Partial<Appointment>>(appointment ?? {
     patientId: prePatient?.id ?? '',
     patientName: prePatient?.name ?? '',
     doctorId: preDoctor?.id ?? '',
     doctorName: preDoctor?.name ?? '',
     specialty: preDoctor?.specialty ?? '',
     date: prefill?.date ?? '',
-    time: '',
+    time: prefill?.time ?? '',
     status: 'Scheduled',
     type: 'In-Person',
     notes: '',
   });
 
-  const [selectedPatient, setSelectedPatient] = useState(prePatient?.id ?? '');
-  const [selectedDoctor, setSelectedDoctor] = useState(preDoctor?.id ?? '');
+  const [selectedPatient, setSelectedPatient] = useState(appointment?.patientId ?? prePatient?.id ?? '');
+  const [selectedDoctor, setSelectedDoctor] = useState(appointment?.doctorId ?? preDoctor?.id ?? '');
 
-  useEffect(() => {
-    if (appointment) {
-      setFormData(appointment);
-      setSelectedPatient(appointment.patientId);
-      setSelectedDoctor(appointment.doctorId);
-    }
-  }, [appointment]);
+
 
   const handlePatientChange = (patientId: string) => {
     setSelectedPatient(patientId);

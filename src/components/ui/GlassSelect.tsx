@@ -23,14 +23,14 @@ export const GlassSelect: React.FC<GlassSelectProps> = ({
   return (
     <div className="w-full">
       {label && (
-        <label htmlFor={id} className="block text-sm font-medium text-app-muted mb-1.5">
+        <label htmlFor={id} className="field-label">
           {label}
         </label>
       )}
       <div className="relative">
         <select
           className={cn(
-            'w-full h-11 rounded-xl glass-input border pl-4 pr-10 text-sm text-app appearance-none',
+            'w-full h-11 rounded-xl glass-input border pl-4 pr-10 text-base sm:text-sm text-app appearance-none',
             'outline-none transition-all duration-200 focus-ring cursor-pointer',
             'focus:border-[var(--border-strong)]',
             error && 'border-[color:var(--danger)]',

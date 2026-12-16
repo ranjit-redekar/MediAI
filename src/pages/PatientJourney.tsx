@@ -31,6 +31,7 @@ import { usePharmacy } from '../context/PharmacyContext';
 import type { Medicine } from '../types';
 import type { RoleId } from '../types/access';
 import { ScheduleVisitWizard } from '../components/journey/ScheduleVisitWizard';
+import { SearchInput } from '../components/ui/SearchInput';
 import { PageHeader } from '../components/ui/PageHeader';
 import { recommendMedicines } from '../data/journeyMock';
 import { allergyConflict, isPregnant, pregnancyConflict } from '../../supabase/functions/_shared/drugSafety.ts';
@@ -89,16 +90,23 @@ export const PatientJourney: React.FC = () => {
   // A doctor's board opens on their own patients; the whole building is one tap away.
   const [mineOnly, setMineOnly] = React.useState(!!role.doctorId);
   const isMine = (v: Visit) => v.bookedDoctor?.id === role.doctorId || v.consultations.some(c => c.doctorId === role.doctorId);
-  const shown = role.doctorId && mineOnly ? visits.filter(isMine) : visits;
+  const [search, setSearch] = React.useState('');
+  const [stageFilter, setStageFilter] = React.useState('all');
+  const query = search.trim().toLowerCase();
+  const scoped = role.doctorId && mineOnly ? visits.filter(isMine) : visits;
+  const shown = scoped.filter(v => !query || v.patientName.toLowerCase().includes(query) || v.patientId.toLowerCase().includes(query));
+  const stages = JOURNEY_STAGES.filter(stage => stageFilter === 'all' || stage === stageFilter);
+  const showVisits = showCompleted || !!query || stageFilter === 'Completed';
 
   const selected = visits.find(v => v.id === selectedId) ?? null;
 
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
+        department="today"
         title="Today"
-        subtitle="Every patient in the building today — arrival, consultation, and the medical store."
+        subtitle={`${scoped.length} visits · ${scoped.filter(v => v.stage === 'Reception').length} at reception · ${scoped.filter(v => v.stage === 'Consultation').length} with a doctor`}
         actions={
           <>
             {role.doctorId && (
@@ -124,34 +132,38 @@ export const PatientJourney: React.FC = () => {
         }
       />
 
-      {/* Helper line for non-technical staff */}
-      <div className="flex items-center gap-2 text-xs text-white/50 px-1">
-        <Sparkles className="w-3.5 h-3.5 text-violet-300 flex-shrink-0" />
-        <span>Tap any patient card to see their next step. Patients move left → right as each stage is completed.</span>
+      <div className="glass-card rounded-2xl border p-4 flex flex-wrap gap-3 items-center">
+        <SearchInput width="md" value={search} onChange={e => setSearch(e.target.value)}
+          placeholder="Patient name or ID" aria-label="Search today’s patients" />
+        <div className="w-full sm:w-56">
+          <GlassSelect aria-label="Visit stage" value={stageFilter} onChange={e => setStageFilter(e.target.value)}
+            options={[{ label: 'All stages', value: 'all' }, ...JOURNEY_STAGES.map(stage => ({
+              value: stage, label: STAGE_META[stage].label,
+            }))]} />
+        </div>
+        {(query || stageFilter !== 'all') && <GlassButton size="sm" variant="ghost" onClick={() => { setSearch(''); setStageFilter('all'); }}>Clear filters</GlassButton>}
       </div>
-
-      {/* Board */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-4">
-        {JOURNEY_STAGES.map(stage => {
+      <div className={cn('grid gap-4', stageFilter === 'all' ? 'grid-cols-1 md:grid-cols-2 xl:grid-cols-5' : 'grid-cols-1')}>
+        {stages.map(stage => {
           const meta = STAGE_META[stage];
           const items = shown.filter(v => v.stage === stage);
           return (
-            <div key={stage} className={cn('flex flex-col', MOBILE_ORDER[stage])}>
-              <div className={cn('flex items-center justify-between px-3 py-2 rounded-xl mb-3 bg-gradient-to-r to-transparent', meta.column)}>
+            <div key={stage} className={cn('flex flex-col min-w-0', MOBILE_ORDER[stage])}>
+              <div className={cn('flex items-center justify-between px-3 py-3 rounded-xl mb-3 bg-gradient-to-r to-transparent', meta.column)}>
                 <div className="flex items-center gap-2">
-                  <span className={cn('w-2 h-2 rounded-full', meta.dot)} />
+                  <meta.icon className={cn('w-4 h-4 shrink-0', meta.accent)} />
                   <span className="text-sm font-semibold text-white">{meta.label}</span>
                 </div>
-                <span className="text-xs text-white/50">{items.length}</span>
+                <span className="text-xs font-semibold tabular-nums rounded-full px-2 py-1 bg-[var(--surface-solid)] text-app">{items.length}</span>
               </div>
-              <div className="space-y-3 min-h-[80px]">
+              <div className={stageFilter === 'all' ? 'space-y-3 min-h-[80px]' : 'grid gap-3 sm:grid-cols-2 xl:grid-cols-3'}>
                 {items.length === 0 && (
                   <div className="rounded-xl border border-dashed border-white/10 p-4 text-center text-xs text-white/30">
                     No patients
                   </div>
                 )}
                 {/* Completed grows all day; keep it to a count until someone asks. */}
-                {stage === 'Completed' && items.length > 0 && (
+                {stage === 'Completed' && !query && stageFilter === 'all' && items.length > 0 && (
                   <button
                     onClick={() => setShowCompleted(v => !v)}
                     className="w-full rounded-xl border border-dashed border-[var(--border-strong)] p-3 text-xs font-medium text-app-muted hover:text-app transition-colors focus-ring"
@@ -159,7 +171,7 @@ export const PatientJourney: React.FC = () => {
                     {showCompleted ? 'Hide completed' : `${items.length} done · show`}
                   </button>
                 )}
-                {(stage !== 'Completed' || showCompleted) && items.map(visit => (
+                {(stage !== 'Completed' || showVisits) && items.map(visit => (
                   <VisitCard
                     key={visit.id}
                     visit={visit}
@@ -188,13 +200,13 @@ const VisitCard: React.FC<{ visit: Visit; onClick: () => void; onCheckIn?: () =>
   const waited = visit.stage === 'Reception' ? minutesSince(visit.arrivedAt) : 0;
   const late = visit.stage === 'Scheduled' && visit.scheduledAt !== undefined ? minutesSince(visit.scheduledAt) : 0;
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/5 hover:bg-white/10 transition-all">
+    <div className="glass-card min-w-0 rounded-2xl border hover:border-primary/50 transition-colors">
       <button onClick={onClick} className="w-full text-left p-3 group focus-ring rounded-2xl">
         <div className="flex items-center gap-3">
           <img src={visit.patientAvatar} alt="" className="w-9 h-9 rounded-full border border-white/10" />
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2">
-              <p className="text-sm font-semibold text-white truncate flex-1">{visit.patientName}</p>
+              <p className="text-sm font-semibold text-app break-words min-w-0 flex-1">{visit.patientName}</p>
               {visit.priority === 'Urgent' && (
                 <span title="Urgent" className="flex-shrink-0"><AlertTriangle className="w-4 h-4 text-amber-400" aria-label="Urgent" /></span>
               )}
@@ -545,7 +557,7 @@ const ConsultationPanel: React.FC<{ visit: Visit }> = ({ visit }) => {
   // Drafted as soon as the consult opens, from the visit reason — the doctor
   // adds what fits instead of typing a diagnosis first and asking.
   const [suggestions, setSuggestions] = React.useState<MedicineSuggestion[] | null>(() =>
-    visit.prescription.length ? null : recommendMedicines(`${active?.diagnosis ?? ''} ${visit.reason}`, visit.symptoms, allergies, pregnant));
+    visit.prescription.length ? null : recommendMedicines(`${active?.diagnosis ?? ''} ${visit.reason}`, visit.symptoms, allergies, pregnant, medicines));
   const [manualMed, setManualMed] = React.useState('');
   const [allergyBlock, setAllergyBlock] = React.useState<string | null>(null);
   // Pregnancy is a clinical judgement, not an absolute: picking the drug a second time adds it.
@@ -554,7 +566,7 @@ const ConsultationPanel: React.FC<{ visit: Visit }> = ({ visit }) => {
 
   if (!active) return null;
 
-  const runAI = () => setSuggestions(recommendMedicines(`${active.diagnosis} ${visit.reason}`, visit.symptoms, allergies, pregnant));
+  const runAI = () => setSuggestions(recommendMedicines(`${active.diagnosis} ${visit.reason}`, visit.symptoms, allergies, pregnant, medicines));
   const hasDiagnosis = active.diagnosis.trim() !== '';
 
   const addManual = (medId: string) => {

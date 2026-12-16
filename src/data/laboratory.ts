@@ -189,4 +189,7 @@ const robert: LabTest = {
   priority: 'STAT', orderedAt: todayAt('08:40'), collectOn: todayKey(), results: resultsFor(inrDef, { INR: 5.8 }),
 };
 
-export const labTests: LabTest[] = [robert, ...morning(), ...examples];
+// Completed demo history represents signed results. New entries start unreleased.
+export const labTests: LabTest[] = [robert, ...morning(), ...examples].map(t =>
+  t.status === 'Completed' ? { ...t, awaitingReview: false, reviewedBy: t.doctorName } : t
+);

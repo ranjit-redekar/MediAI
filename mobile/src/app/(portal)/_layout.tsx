@@ -1,11 +1,25 @@
+import { View } from 'react-native';
+import { Empty } from '@/components/ui';
+import { SignOutButton } from '@/components/SignOutButton';
+import { useColors } from '@/theme';
+import { usePortalRecords, usePortalNotice } from '@shared/hooks/usePortalRecords';
 import React from 'react';
 import { NativeTabs } from 'expo-router/native-tabs';
-import { bills } from '@shared/data/billing';
-import { PORTAL_PATIENT_ID } from '@shared/data/accessRoles';
 
 /** The patient shell: only their own care, no staff tabs. */
 export default function PortalLayout() {
-  const unpaid = bills.filter(b => b.patientId === PORTAL_PATIENT_ID && b.status !== 'Paid').length;
+  const notice = usePortalNotice();
+  const c = useColors();
+  const { bills } = usePortalRecords();
+  if (notice) {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24, backgroundColor: c.bg }}>
+        <Empty title={notice.title} body={notice.body} />
+        <SignOutButton />
+      </View>
+    );
+  }
+  const unpaid = bills.filter(b => b.status !== 'Paid').length;
   return (
     <NativeTabs>
       <NativeTabs.Trigger name="home">

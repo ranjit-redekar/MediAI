@@ -57,8 +57,9 @@ export const Team: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
+        department="team"
         title="Team"
         subtitle={`Everyone who can sign in to ${workspace.name} · ${seatsUsed}${plan.seats ? ` of ${plan.seats}` : ''} seats used`}
       />

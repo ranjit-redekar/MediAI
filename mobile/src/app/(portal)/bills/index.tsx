@@ -1,15 +1,14 @@
+import { usePortalRecords } from '@shared/hooks/usePortalRecords';
 import React from 'react';
 import { Alert, FlatList, Text, View } from 'react-native';
 import { Stack } from 'expo-router';
-import { bills } from '@shared/data/billing';
-import { PORTAL_PATIENT_ID } from '@shared/data/accessRoles';
 import { Badge, Button, Card, Empty } from '@/components/ui';
 import { useColors } from '@/theme';
 
-const mine = bills.filter(b => b.patientId === PORTAL_PATIENT_ID).sort((a, b) => b.date.localeCompare(a.date));
-
 export default function Bills() {
   const c = useColors();
+  const { bills } = usePortalRecords();
+  const mine = React.useMemo(() => [...bills].sort((a, b) => b.date.localeCompare(a.date)), [bills]);
   const statusColor = { Paid: c.success, Pending: c.warning, Overdue: c.danger };
 
   return (

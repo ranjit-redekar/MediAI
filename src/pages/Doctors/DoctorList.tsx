@@ -9,7 +9,7 @@ import { DeleteConfirmModal } from '../../components/ui/DeleteConfirmModal';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { useDoctors } from '../../context/DoctorsContext';
 import type { Doctor } from '../../types';
-import { cn } from '../../utils/cn';
+import { FilterTabs } from '../../components/ui/FilterTabs';
 import { useAppointments } from '../../context/AppointmentsContext';
 import { orphanedBy } from '../../data/workflowDrafts';
 import { todayKey } from '../../utils/date';
@@ -68,8 +68,9 @@ export const DoctorList: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
+        department="doctors"
         title="Doctors"
         subtitle={`${doctors.length} physicians on staff`}
         actions={
@@ -82,38 +83,20 @@ export const DoctorList: React.FC = () => {
 
       {/* Filter bar */}
       <GlassCard padding="sm">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap gap-3 items-center justify-between">
           <SearchInput
-            width="lg"
-            placeholder="Search by name, specialty or department…"
+            width="md"
+            aria-label="Search doctors"
+            placeholder="Name, specialty or department"
             value={searchTerm}
             onChange={e => setSearchTerm(e.target.value)}
           />
-          <div className="flex flex-wrap gap-2">
-            {doctorStatusTabs.map(tab => {
-              const active = statusFilter === tab.value;
-              return (
-                <button
-                  key={tab.value}
-                  onClick={() => setStatusFilter(tab.value)}
-                  className={cn(
-                    'h-9 px-3.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-2 transition-all',
-                    active
-                      ? 'bg-primary/15 border-primary/40 text-app'
-                      : 'bg-[var(--surface-2)] border-[var(--border)] text-app-muted hover:text-app hover:border-[var(--border-strong)]'
-                  )}
-                >
-                  <span>{tab.label}</span>
-                  <span className={cn('text-[11px] px-1.5 rounded-full', active ? 'bg-primary/20 text-app' : 'bg-[var(--surface-3)] text-app-subtle')}>{tab.count}</span>
-                </button>
-              );
-            })}
-          </div>
+          <FilterTabs tabs={doctorStatusTabs} value={statusFilter} onChange={setStatusFilter} label="Filter doctors by availability" />
         </div>
       </GlassCard>
 
       {/* Doctor Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,290px),1fr))] gap-4">
         {filteredDoctors.map((doctor, i) => {
           const sc = STATUS_CONFIG[doctor.status];
           const doctorApts = appointments.filter(a => a.doctorId === doctor.id);
@@ -124,23 +107,23 @@ export const DoctorList: React.FC = () => {
             <GlassCard
               key={doctor.id}
               hover={false}
-              style={{ animationDelay: `${i * 60}ms` }}
-              className="reveal hover-lift relative group flex flex-col cursor-pointer"
+              padding="none" style={{ animationDelay: `${Math.min(i, 5) * 30}ms` }}
+              className="reveal group flex flex-col overflow-hidden cursor-pointer transition-colors hover:border-primary/50"
               onClick={() => navigate(`/doctors/${doctor.id}`)}
             >
               {/* Avatar + Rating */}
-              <div className="flex items-start gap-4 mb-4">
+              <div className="flex items-start gap-3 p-5 bg-gradient-to-br from-teal-500/10 to-transparent">
                 <div className="relative flex-shrink-0">
                   <img
                     src={doctor.avatar}
                     alt={doctor.name}
-                    className="w-16 h-16 rounded-2xl border-2 border-white/10 object-cover"
+                    className="w-16 h-16 rounded-2xl ring-2 ring-[var(--surface-solid)] shadow-sm object-cover"
                   />
                 </div>
                 {/* Status sits in the text flow, not over the corner, so the name never truncates. */}
-                <div className="pt-1 min-w-0">
-                  <h3 className="font-semibold text-white text-base leading-tight">{doctor.name}</h3>
-                  <p className="text-indigo-300 text-sm mt-0.5">{doctor.specialty}</p>
+                <div className="min-w-0 break-words">
+                  <h3 className="font-semibold text-app text-base leading-tight">{doctor.name}</h3>
+                  <p className="text-app-muted text-sm mt-1">{doctor.specialty}</p>
                   <div className="flex flex-wrap items-center gap-2 mt-1">
                     <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full ${sc.bg} border ${sc.border}`}>
                       <span className={`w-1.5 h-1.5 rounded-full ${sc.dot}`} />
@@ -152,14 +135,14 @@ export const DoctorList: React.FC = () => {
               </div>
 
               {/* Stats row */}
-              <div className="grid grid-cols-3 gap-2 pt-4 border-t border-white/10 mb-4">
+              <div className="grid grid-cols-3 gap-2 py-3 mx-5 mt-auto rounded-xl bg-[var(--surface-2)] mb-4">
                 <div className="text-center">
                   <div className="text-base font-bold text-white">{doctor.patientsCount.toLocaleString()}</div>
                   <div className="text-xs text-white/40">Patients</div>
                 </div>
                 <div className="text-center border-x border-white/10">
                   <div className="text-base font-bold text-white">{doctor.experience}y</div>
-                  <div className="text-xs text-white/40">Exp.</div>
+                  <div className="text-xs text-white/40">Experience</div>
                 </div>
                 <div className="text-center">
                   <div className="text-base font-bold text-indigo-400">{doctorApts.length}</div>
@@ -168,7 +151,7 @@ export const DoctorList: React.FC = () => {
               </div>
 
               {/* Schedule + completion */}
-              <div className="flex items-center justify-between text-xs text-white/50 mb-4">
+              <div className="flex flex-wrap gap-2 items-center justify-between text-xs text-app-muted mx-5 mb-3">
                 <div className="flex items-center gap-1.5">
                   <Calendar className="w-3.5 h-3.5" />
                   {availableDays} days/week
@@ -183,7 +166,7 @@ export const DoctorList: React.FC = () => {
 
               {/* Languages */}
               {doctor.languages && (
-                <div className="flex items-center gap-1.5 flex-wrap mb-4">
+                <div className="flex items-center gap-1.5 flex-wrap mx-5 mb-4">
                   <Globe className="w-3 h-3 text-white/30" />
                   {doctor.languages.slice(0, 2).map(l => (
                     <span key={l} className="px-2 py-0.5 rounded-full bg-white/5 text-white/50 text-xs">{l}</span>
@@ -195,31 +178,17 @@ export const DoctorList: React.FC = () => {
               )}
 
 
-              {/* Action Buttons overlay */}
-              <div
-                className="absolute bottom-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1"
-                onClick={e => e.stopPropagation()}
-              >
-                <button
-                  className="p-2 bg-slate-800/80 hover:bg-indigo-500/60 rounded-lg transition-colors"
-                  onClick={() => navigate(`/doctors/${doctor.id}`)}
-                  title="View"
-                >
-                  <Eye className="w-3.5 h-3.5 text-white" />
+              <div className="flex items-center gap-1 border-t border-line px-4 py-2" onClick={e => e.stopPropagation()}>
+                <GlassButton variant="ghost" size="sm" className="mr-auto px-2 text-primary-light" onClick={() => navigate(`/doctors/${doctor.id}`)} aria-label={`View ${doctor.name}`}>
+                  <Eye className="w-4 h-4" /> View profile
+                </GlassButton>
+                <button className="p-2.5 rounded-lg text-app-muted hover:bg-[var(--surface-2)] focus-ring"
+                  onClick={() => navigate(`/doctors/${doctor.id}/edit`)} aria-label={`Edit ${doctor.name}`} title="Edit">
+                  <Edit className="w-4 h-4" />
                 </button>
-                <button
-                  className="p-2 bg-slate-800/80 hover:bg-white/20 rounded-lg transition-colors"
-                  onClick={e => { e.stopPropagation(); navigate(`/doctors/${doctor.id}/edit`); }}
-                  title="Edit"
-                >
-                  <Edit className="w-3.5 h-3.5 text-white" />
-                </button>
-                <button
-                  className="p-2 bg-slate-800/80 hover:bg-red-500/50 rounded-lg transition-colors"
-                  onClick={e => { e.stopPropagation(); setSelectedDoctor(doctor); setIsDeleteModalOpen(true); }}
-                  title="Delete"
-                >
-                  <Trash2 className="w-3.5 h-3.5 text-white" />
+                <button className="p-2.5 rounded-lg text-app-subtle hover:bg-red-500/10 hover:text-red-500 focus-ring"
+                  onClick={() => { setSelectedDoctor(doctor); setIsDeleteModalOpen(true); }} aria-label={`Delete ${doctor.name}`} title="Delete">
+                  <Trash2 className="w-4 h-4" />
                 </button>
               </div>
             </GlassCard>

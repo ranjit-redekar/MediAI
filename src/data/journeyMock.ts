@@ -5,7 +5,7 @@ import { patients } from './patients';
 import { todayKey } from '../utils/date';
 import { todayAt } from './demoToday';
 import type { MedicineSuggestion, Visit } from '../types/journey';
-import { allergyConflict, isPregnant, pregnancyConflict } from '../../supabase/functions/_shared/drugSafety.ts';
+import { allergyConflict, isPregnant, pregnancyConflict } from '../../supabase/functions/_shared/drugSafety';
 
 // --- AI medicine recommendation engine -------------------------------------
 // Keywords are diagnoses and named conditions, never symptoms or screenings:
@@ -98,7 +98,7 @@ const RULES: Rule[] = [
   }
 ];
 
-export function recommendMedicines(diagnosis: string, symptoms: string[], allergies: string[] = [], pregnant = false): MedicineSuggestion[] {
+export function recommendMedicines(diagnosis: string, symptoms: string[], allergies: string[] = [], pregnant = false, inventory = medicines): MedicineSuggestion[] {
   const haystack = `${diagnosis} ${symptoms.join(' ')}`.toLowerCase();
   const suggestions: MedicineSuggestion[] = [];
   const usedCategories = new Set<string>();
@@ -111,7 +111,7 @@ export function recommendMedicines(diagnosis: string, symptoms: string[], allerg
     // Never suggest a batch that can't be dispensed: out of stock or expired.
     // …and never one the patient is allergic to.
     // …nor, in pregnancy, one to avoid then (the next drug in the class is offered instead).
-    const candidates = medicines.filter(m =>
+    const candidates = inventory.filter(m =>
       m.category === rule.category &&
       (stockStatus(m) === 'In Stock' || stockStatus(m) === 'Low Stock') &&
       !allergyConflict(m.name, allergies));
@@ -215,8 +215,7 @@ function buildTodayVisits(): Visit[] {
  * was removed drops off unless it's already under way. Progress through the
  * stages lives in `stored`; the book decides who is on the board at all.
  */
-export function mergeWithBook(stored: Visit[], book: Appointment[], people: Patient[] = patients): Visit[] {
-  const today = todayKey();
+export function mergeWithBook(stored: Visit[], book: Appointment[], people: Patient[] = patients, today = todayKey()): Visit[] {
   const booked = book.filter(a => isTodayInPerson(a, today));
   const bookedIds = new Set(booked.map(a => `V-${a.id}`));
   const storedIds = new Set(stored.map(v => v.id));

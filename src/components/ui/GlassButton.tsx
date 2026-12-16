@@ -10,7 +10,7 @@ interface GlassButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement>
 
 /**
  * Single source of truth for buttons.
- * Convention: `primary` is the ONLY gradient variant (one per view, max).
+ * Use the solid primary fill for the main action.
  * Everything else uses flat, theme-aware surfaces for a consistent, premium feel.
  */
 export const GlassButton: React.FC<GlassButtonProps> = ({
@@ -22,7 +22,7 @@ export const GlassButton: React.FC<GlassButtonProps> = ({
 }) => {
   const variants = {
     primary:
-      'bg-gradient-to-r from-primary to-accent text-white border border-transparent shadow-primary hover:brightness-110',
+      'bg-[var(--primary-strong)] text-[color:var(--primary-contrast)] border border-transparent shadow-primary hover:bg-indigo-700',
     default:
       'bg-[var(--surface-2)] text-app border border-[var(--border)] hover:bg-[var(--surface-3)]',
     outline:
@@ -43,7 +43,7 @@ export const GlassButton: React.FC<GlassButtonProps> = ({
     <button
       className={cn(
         'inline-flex items-center justify-center rounded-xl font-semibold whitespace-nowrap',
-        'transition-all duration-200 active:scale-[0.98] focus-ring',
+        'transition-[transform,background-color,border-color,color,box-shadow] duration-150 motion-safe:enabled:active:scale-[0.98] focus-ring',
         'disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100',
         variants[variant],
         sizes[size],

@@ -23,16 +23,16 @@ export const GlassCard: React.FC<GlassCardProps> = ({
   const paddingClasses = {
     none: '',
     sm: 'p-4',
-    md: 'p-6',
-    lg: 'p-8'
+    md: 'p-4 sm:p-6',
+    lg: 'p-4 sm:p-6 lg:p-8'
   };
 
   return (
     <div
       className={cn(
-        'glass-card backdrop-blur-xl border rounded-2xl',
+        'glass-card border rounded-2xl',
         paddingClasses[padding],
-        hover && 'transition-all duration-200 hover:border-[var(--border-strong)] hover:shadow-lifted',
+        hover && onClick && 'transition-all duration-200 hover:border-[var(--border-strong)] hover:shadow-lifted',
         glow && 'ai-glow',
         onClick && 'cursor-pointer',
         className

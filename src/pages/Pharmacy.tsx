@@ -1,3 +1,4 @@
+import { useClinicalStore } from '../context/clinical';
 import React, { useDeferredValue, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, CalendarClock, PackageX, Plus, ShoppingCart, Truck, Pill, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
@@ -12,7 +13,8 @@ import { SearchInput } from '../components/ui/SearchInput';
 import { FilterTabs } from '../components/ui/FilterTabs';
 import { EmptyState } from '../components/ui/EmptyState';
 import { MiniStat } from '../components/ui/StatCard';
-import { SortableHeader, TableHeader, useSort } from '../components/ui/DataTable';
+import { useSort } from '../hooks/useSort';
+import { SortableHeader, TableHeader } from '../components/ui/DataTable';
 import { useToast } from '../context/ToastContext';
 import { stockDraftId } from '../data/aiActions';
 import { useAIActions } from '../context/AIActionsContext';
@@ -46,6 +48,7 @@ const expiringSoon = (m: Medicine) => { const d = daysUntilExpiry(m); return m.s
  */
 export const Pharmacy: React.FC = () => {
   const { medicines, addMedicine, receiveStock } = usePharmacy();
+  const store = useClinicalStore();
   const { toast } = useToast();
   const [search, setSearch] = useState('');
   const query = useDeferredValue(search.trim().toLowerCase());
@@ -100,10 +103,10 @@ export const Pharmacy: React.FC = () => {
   const stockDraft = (id: string, op: 'quarantine' | 'reorder') =>
     allActions.find(a => a.stockItem?.medicineId === id && a.stockItem.op === op);
   const reorderDraft = (id: string) => stockDraft(id, 'reorder');
-  const approveDraft = (id: string, title: string) => {
+  const approveDraft = async (id: string, title: string) => {
     const draft = allActions.find(a => a.id === id);
     if (!draft) return;
-    approve(id);
+    if (!await approve(id)) return;
     toast(title, { description: draft.detail, variant: 'ai', action: { label: 'Undo', onClick: () => reset(id) } });
   };
 
@@ -114,9 +117,10 @@ export const Pharmacy: React.FC = () => {
   const heldBack = stockPending.filter(a => a.oneAtATime).length;
   const reorderTotal = reorders.reduce((sum, a) => sum + (a.stockItem!.cost ?? 0), 0);
   const money = (n: number) => `$${Math.round(n).toLocaleString()}`;
-  const approveBatch = (drafts: AIAction[], title: string, description: string) => {
+  const approveBatch = async (drafts: AIAction[], title: string, description: string) => {
     const ids = drafts.map(a => a.id);
-    approveMany(ids);
+    const accepted = await approveMany(ids);
+    if (accepted.length !== ids.length) return;
     toast(title, { description, variant: 'ai', action: { label: 'Undo all', onClick: () => resetMany(ids) } });
   };
 
@@ -131,8 +135,9 @@ export const Pharmacy: React.FC = () => {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
+        department="pharmacy"
         title="Pharmacy"
         subtitle={`${medicines.length} items in inventory · ${counts.attention} need attention`}
         actions={
@@ -176,7 +181,7 @@ export const Pharmacy: React.FC = () => {
           <Sparkles className="w-4 h-4 text-violet-400 flex-shrink-0" />
           <p className="flex-1 min-w-[12rem] text-sm text-app">
             Stock work drafted
-            {heldBack > 0 && <span className="text-app-muted"> · {heldBack} controlled-drug reorder{heldBack === 1 ? '' : 's'} approved one at a time below</span>}
+            {heldBack > 0 && <span className="text-app-muted"> · {heldBack} stock action{heldBack === 1 ? '' : 's'} approved one at a time below</span>}
           </p>
           {quarantines.length > 0 && (
             <GlassButton size="sm" variant="danger"
@@ -200,23 +205,23 @@ export const Pharmacy: React.FC = () => {
           ['Out of Stock', counts.out, Pill, 'text-red-400', 'bg-red-500/15'],
           ['Low Stock', counts.low, AlertTriangle, 'text-amber-400', 'bg-amber-500/15'],
           ['expiring', counts.expiring, CalendarClock, 'text-cyan-400', 'bg-cyan-500/15'],
-        ] as const).map(([key, value, icon, tint, ring], i) => (
-          <button key={key} onClick={() => { setView(key); setPage(0); }} className="text-left rounded-2xl focus-ring">
-            <MiniStat icon={icon} label={key === 'expiring' ? `Expiring ≤ ${EXPIRY_WINDOW_DAYS}d` : key} value={value} tint={tint} ring={ring} index={i} />
+        ] as const).map(([key, value, icon, tint, ring]) => (
+          <button key={key} aria-pressed={view === key} onClick={() => { setView(view === key ? 'all' : key); setPage(0); }} className="text-left rounded-2xl focus-ring">
+            <MiniStat icon={icon} label={key === 'expiring' ? `Expiring ≤ ${EXPIRY_WINDOW_DAYS}d` : key} value={value} tint={tint} ring={ring} />
           </button>
         ))}
       </div>
 
       <GlassCard padding="none" hover={false}>
-        <div className="p-4 flex flex-col gap-3 lg:flex-row lg:items-center border-b border-[var(--border)]">
+        <div className="p-4 flex flex-wrap gap-3 items-center border-b border-[var(--border)]">
           <SearchInput
-            width="lg"
-            placeholder="Search name, manufacturer, or item ID…"
+            width="md"
+            placeholder="Name, manufacturer or ID"
             value={search}
             onChange={e => { setSearch(e.target.value); setPage(0); }}
             aria-label="Search inventory"
           />
-          <div className="lg:w-56">
+          <div className="w-full sm:w-48">
             <GlassSelect
               aria-label="Filter by category"
               options={[{ value: '', label: 'All categories' }, ...categories.map(c => ({ value: c, label: c }))]}
@@ -224,7 +229,7 @@ export const Pharmacy: React.FC = () => {
               onChange={e => resetPage(setCategory)(e.target.value)}
             />
           </div>
-          <FilterTabs tabs={tabs} value={['attention', 'expiring', 'all'].includes(view) ? view : ''} onChange={resetPage(setView)} label="Inventory view" className="lg:ml-auto" />
+          <FilterTabs tabs={tabs} value={['attention', 'expiring', 'all'].includes(view) ? view : ''} onChange={resetPage(setView)} label="Inventory view" className="2xl:ml-auto" />
         </div>
 
         {rows.length === 0 ? (
@@ -262,7 +267,7 @@ export const Pharmacy: React.FC = () => {
                         <td className="px-4 py-2.5">
                           <p className="font-medium text-app">
                             {m.name}
-                            {isControlled(m) && <span className="ml-2 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-500/15 text-amber-400 align-middle">Controlled</span>}
+                            {isControlled(m) && <span className="ml-2 px-1.5 py-0.5 rounded text-xs font-semibold bg-amber-500/15 text-amber-400 align-middle">Controlled</span>}
                           </p>
                           <p className="text-xs text-app-subtle">{m.manufacturer} · {m.id}</p>
                         </td>
@@ -332,9 +337,10 @@ export const Pharmacy: React.FC = () => {
       <ReceiveStockModal
         medicine={receiving}
         onClose={() => setReceiving(null)}
-        onReceive={(units, expiry) => {
+        onReceive={async (units, expiry) => {
           if (!receiving) return;
           receiveStock(receiving.id, units, expiry);
+          if (!await store.flush()) return;
           // A delivery is a new batch, so the old batch's drafts fall away on their own;
           // a shelf that's still short gets a fresh reorder for what's left.
           const open = reorderDraft(receiving.id);
@@ -351,8 +357,9 @@ export const Pharmacy: React.FC = () => {
         open={adding}
         categories={categories}
         onClose={() => setAdding(false)}
-        onAdd={input => {
+        onAdd={async input => {
           const m = addMedicine(input);
+          if (!await store.flush()) return;
           toast('Item added', { description: `${m.name} (${m.id}) is in the inventory.`, variant: 'success' });
           setAdding(false);
           setSearch(m.name);

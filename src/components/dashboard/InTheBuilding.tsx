@@ -32,8 +32,8 @@ export const InTheBuilding: React.FC = () => {
             <Users className="w-4 h-4 text-rose-400" />
           </div>
           <div className="min-w-0">
-            <h3 className="text-sm font-semibold text-app">In the building</h3>
-            <p className="text-[11px] text-app-subtle">{here.length === 0 ? 'Nobody waiting' : `${here.length} checked in${due ? ` · ${due} need vitals` : ''}`}</p>
+            <h3 className="section-title">In the building</h3>
+            <p className="text-xs text-app-subtle">{here.length === 0 ? 'Nobody waiting' : `${here.length} checked in${due ? ` · ${due} need vitals` : ''}`}</p>
           </div>
         </div>
         <GlassButton variant="ghost" size="sm" onClick={() => navigate('/journey')}>
@@ -62,16 +62,16 @@ export const InTheBuilding: React.FC = () => {
                     {v.priority === 'Urgent' && <AlertTriangle className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" aria-label="Urgent" />}
                   </p>
                   {flags.length > 0
-                    ? <p className="text-[11px] font-semibold text-amber-500 truncate">{flags.join(' · ')}</p>
-                    : <p className="text-[11px] text-app-subtle truncate">{v.reason}</p>}
+                    ? <p className="text-xs font-semibold text-amber-500 truncate">{flags.join(' · ')}</p>
+                    : <p className="text-xs text-app-subtle truncate">{v.reason}</p>}
                 </div>
                 <span className="flex flex-col items-end flex-shrink-0 gap-0.5">
                   {!v.vitals && (
-                    <span className="flex items-center gap-1 text-[11px] font-semibold text-rose-500">
+                    <span className="flex items-center gap-1 text-xs font-semibold text-rose-500">
                       <HeartPulse className="w-3 h-3" /> Vitals due
                     </span>
                   )}
-                  <span className={cn('text-[11px] font-semibold', withDoctor ? 'text-app-muted' : waited >= 30 ? 'text-red-400' : waited >= 15 ? 'text-amber-400' : 'text-app-muted')}>
+                  <span className={cn('text-xs font-semibold', withDoctor ? 'text-app-muted' : waited >= 30 ? 'text-red-400' : waited >= 15 ? 'text-amber-400' : 'text-app-muted')}>
                     {withDoctor ? `With ${withDoctor}` : `Waiting ${waited} min`}
                   </span>
                 </span>

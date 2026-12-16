@@ -1,5 +1,6 @@
+import { Notifications } from './Notifications';
 import React, { useEffect, useRef, useState } from 'react';
-import { Menu, Bell, Search, Moon, Sun, ChevronDown, SlidersHorizontal, LogOut, Building2 } from 'lucide-react';
+import { EyeOff, Menu, Search, Moon, Sun, ChevronDown, SlidersHorizontal, LogOut, Building2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { GlassButton } from '../ui/GlassButton';
 import { useSession } from '../../context/SessionContext';
@@ -12,14 +13,14 @@ interface HeaderProps {
   isDark: boolean;
   onToggleTheme: () => void;
   onLogout?: () => void;
-  /** Count shown on the notification bell. */
-  taskCount?: number;
+  identity: string;
 }
 
 export const Header: React.FC<HeaderProps> = ({
   onMenuClick, onOpenCommand,
-  isDark, onToggleTheme, onLogout, taskCount = 0,
+  isDark, onToggleTheme, onLogout, identity,
 }) => {
+  const [privateView,cover]=useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const profileRef = useRef<HTMLDivElement>(null);
   const { role, workspace } = useSession();
@@ -66,7 +67,7 @@ export const Header: React.FC<HeaderProps> = ({
           >
             <Search className="w-4 h-4 flex-shrink-0" />
             <span className="flex-1 text-sm truncate">Search patients, doctors, actions…</span>
-            <kbd className="px-1.5 py-0.5 rounded-md border border-[var(--border)] text-[11px] font-medium">⌘K</kbd>
+            <kbd className="px-1.5 py-0.5 rounded-md border border-[var(--border)] text-xs font-medium">⌘K</kbd>
           </button>
 
           {/* Compact search affordance for small screens */}
@@ -90,7 +91,7 @@ export const Header: React.FC<HeaderProps> = ({
               <Building2 className="w-4 h-4 text-app-subtle flex-shrink-0" />
               <span className="text-sm font-medium text-app truncate max-w-[14rem]">{workspace.name}</span>
               <span className={cn(
-                'text-[11px] font-semibold px-2 py-0.5 rounded-full',
+                'text-xs font-semibold px-2 py-0.5 rounded-full',
                 daysLeft !== null && daysLeft <= 3 ? 'bg-amber-500/15 text-amber-400' : 'bg-primary/15 text-primary'
               )}>
                 {daysLeft === null ? getPlan(workspace.planId).name : `Trial · ${daysLeft}d left`}
@@ -112,24 +113,15 @@ export const Header: React.FC<HeaderProps> = ({
             {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </GlassButton>
 
-          {/* Notifications */}
-          <div className="relative">
-            <GlassButton
-              variant="ghost"
-              size="sm"
-              onClick={() => navigate('/approvals')}
-              className="w-9 px-0"
-              aria-label={taskCount > 0 ? `Approvals, ${taskCount} waiting` : 'Approvals'}
-            >
-              <Bell className="w-4 h-4" />
-            </GlassButton>
-            {taskCount > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 bg-primary rounded-full text-[10px] font-semibold flex items-center justify-center text-white border-2 border-[var(--app-bg)] pointer-events-none">
-                {taskCount > 9 ? '9+' : taskCount}
-              </span>
-            )}
-          </div>
-
+          <GlassButton variant="ghost" size="sm" aria-label="Hide workspace" title="Privacy screen" onClick={()=>cover(true)}><EyeOff size={17}/></GlassButton>
+          {privateView&&<dialog ref={node=>{if(node&&!node.open)node.showModal()}} className="bg-transparent p-0 text-app backdrop:bg-[var(--app-bg)]" onCancel={()=>cover(false)}>
+            <div className="glass-panel p-8 rounded-3xl text-center space-y-4">
+              <EyeOff className="mx-auto"/><h2 className="section-title">Workspace hidden</h2>
+              <p className="text-sm text-app-muted">Sign out before leaving this device unattended.</p>
+              <button className="ops-pill" onClick={()=>cover(false)}>Show workspace</button>
+              <button className="ops-pill ml-3" onClick={onLogout}>Sign out</button>
+            </div></dialog>}
+          <Notifications key={identity} />
           <div className="w-px h-6 bg-[var(--border)] mx-1 hidden sm:block" />
 
           <div className="relative" ref={profileRef}>
@@ -147,7 +139,7 @@ export const Header: React.FC<HeaderProps> = ({
               />
               <div className="text-left hidden sm:block leading-tight">
                 <p className="text-sm font-semibold text-app">{role.demoUser.name}</p>
-                <p className={cn('text-[11px] font-medium', role.accent.text)}>{role.name}</p>
+                <p className={cn('text-xs font-medium', role.accent.text)}>{role.name}</p>
               </div>
               <ChevronDown className={`w-4 h-4 text-app-subtle transition-transform ${profileOpen ? 'rotate-180' : ''}`} />
             </button>

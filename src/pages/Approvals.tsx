@@ -1,10 +1,11 @@
 import React, { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCheck, Clock, Inbox, RotateCcw, ShieldCheck } from 'lucide-react';
+import { Clock, Inbox, RotateCcw, ShieldCheck } from 'lucide-react';
 import { GlassButton } from '../components/ui/GlassButton';
 import { GlassBadge } from '../components/ui/GlassBadge';
 import { EmptyState } from '../components/ui/EmptyState';
 import { PageHeader } from '../components/ui/PageHeader';
+import { BatchReview } from '../components/ai/BatchReview';
 import { AIActionCard } from '../components/ai/AIActionCard';
 import { useAIActions } from '../context/AIActionsContext';
 import { aiInsights } from '../data/aiMockData';
@@ -19,8 +20,8 @@ const SEVERITY_BADGE = { Critical: 'danger', High: 'warning', Medium: 'info', Lo
  * slice of the same queue; the header bell opens this page.
  */
 export const Approvals: React.FC = () => {
-  const { pending, approved, batchApprovable, minutesSaved, approveAllSafe, resetAll } = useAIActions();
-  const clinicianCount = pending.length - batchApprovable.length;
+  const { pending, approved, minutesSaved, resetAll, reload } = useAIActions();
+  const clinicianCount = pending.filter(a => a.requiresClinician).length;
 
   const groups = useMemo(() => {
     const map = new Map<string, { name: string; items: AIAction[] }>();
@@ -33,27 +34,22 @@ export const Approvals: React.FC = () => {
   }, [pending]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
+        department="approvals"
         title="Approvals"
         subtitle={pending.length > 0
           ? `${pending.length} drafted action${pending.length === 1 ? '' : 's'} waiting on you`
           : 'Nothing is waiting on you'}
         actions={
           <>
+            {!isDemo && <GlassButton onClick={() => void reload()}>Refresh</GlassButton>}
             {isDemo && approved.length > 0 && (
               <GlassButton variant="ghost" onClick={resetAll} title="Reset the demo queue">
                 <RotateCcw className="w-4 h-4" /> Replay demo
               </GlassButton>
             )}
-            {batchApprovable.length > 0 && (
-              <GlassButton variant="primary" onClick={approveAllSafe}>
-                <CheckCheck className="w-4 h-4" />
-                {batchApprovable.length === pending.length
-                  ? `Approve all ${pending.length}`
-                  : `Approve ${batchApprovable.length} non-clinical`}
-              </GlassButton>
-            )}
+            <BatchReview />
           </>
         }
       />
@@ -73,6 +69,13 @@ export const Approvals: React.FC = () => {
             </span>
           )}
         </div>
+      )}
+
+      {!isDemo && approved.some(a => a.oneAtATime) && (
+        <section className="space-y-2">
+          <h2 className="font-semibold text-app">Approved operations</h2>
+          {approved.filter(a => a.oneAtATime).map(action => <AIActionCard key={action.id} action={action} />)}
+        </section>
       )}
 
       {groups.length === 0 ? (

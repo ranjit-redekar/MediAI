@@ -26,7 +26,7 @@ export const StatCard: React.FC<StatCardProps> = ({
   label, value, icon: Icon, gradient = 'from-indigo-500 to-violet-500',
   accent = '#818cf8', prefix, suffix, decimals, change, trend, sparkline, index = 0,
 }) => {
-  const animated = useCountUp(value);
+  const animated = useCountUp(value, 400);
   return (
     <div
       className="reveal hover-lift glass-card border rounded-2xl p-4 relative overflow-hidden"
@@ -34,8 +34,8 @@ export const StatCard: React.FC<StatCardProps> = ({
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="text-app-subtle text-xs truncate">{label}</p>
-          <h3 className="text-[22px] leading-tight font-bold text-app mt-1 tabular-nums tracking-tight">
+          <p className="text-app-muted text-xs font-medium">{label}</p>
+          <h3 className="text-2xl leading-tight font-bold text-app mt-1 tabular-nums tracking-tight">
             {formatCount(animated, { decimals, prefix, suffix })}
           </h3>
           {change && (
@@ -43,7 +43,7 @@ export const StatCard: React.FC<StatCardProps> = ({
               {trend === 'down'
                 ? <TrendingDown className="w-3 h-3 text-red-400 flex-shrink-0" />
                 : <TrendingUp className="w-3 h-3 text-emerald-400 flex-shrink-0" />}
-              <span className={cn('text-[11px] font-semibold', trend === 'down' ? 'text-red-400' : 'text-emerald-400')}>{change}</span>
+              <span className={cn('text-xs font-semibold', trend === 'down' ? 'text-red-400' : 'text-emerald-400')}>{change}</span>
             </div>
           )}
         </div>
@@ -71,25 +71,23 @@ export const MiniStat: React.FC<{
   prefix?: string;
   suffix?: string;
   decimals?: number;
-  index?: number;
-}> = ({ icon: Icon, label, value, tint = 'text-indigo-400', ring = 'bg-indigo-500/15', prefix, suffix, decimals, index = 0 }) => (
+}> = ({ icon: Icon, label, value, tint = 'text-indigo-400', ring = 'bg-indigo-500/15', prefix, suffix, decimals }) => (
   <div
-    className="reveal hover-lift glass-card border rounded-2xl p-4 flex items-center gap-3"
-    style={{ animationDelay: `${index * 70}ms` }}
+    className="work-stat glass-card h-full border rounded-2xl p-3 sm:p-4 flex items-center justify-between gap-2"
   >
-    <div className={cn('w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0', ring)}>
+    <div className={cn('order-last w-9 h-9 rounded-xl items-center justify-center shrink-0 hidden md:flex', ring)}>
       <Icon className={cn('w-5 h-5', tint)} />
     </div>
     <div className="min-w-0">
-      <p className="text-app-subtle text-xs truncate">{label}</p>
-      <CountUp value={value} prefix={prefix} suffix={suffix} decimals={decimals} className="text-xl font-bold text-app tabular-nums" />
+      <p className="text-app-muted text-xs font-medium">{label}</p>
+      <CountUp value={value} prefix={prefix} suffix={suffix} decimals={decimals} className="block text-xl sm:text-2xl tracking-tight font-bold text-app tabular-nums break-words" />
     </div>
   </div>
 );
 
 /** Inline animated count-up number for use anywhere. */
 export const CountUp: React.FC<{ value: number; className?: string; prefix?: string; suffix?: string; decimals?: number }> = ({ value, className, prefix, suffix, decimals }) => {
-  const v = useCountUp(value);
+  const v = useCountUp(value, 400);
   return <span className={className}>{formatCount(v, { prefix, suffix, decimals })}</span>;
 };
 

@@ -1,3 +1,7 @@
+import { VisitTools } from './VisitTools';
+import { todayKey } from '../../utils/date';
+import { useClinicalState } from '../../context/clinical';
+import { usePortalRecords, usePortalNotice } from '../../hooks/usePortalRecords';
 import React, { useMemo, useState } from 'react';
 import {
   CalendarDays, Video, MapPin, FlaskConical, Receipt, Pill,
@@ -7,12 +11,7 @@ import { GlassCard } from '../../components/ui/GlassCard';
 import { GlassBadge } from '../../components/ui/GlassBadge';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { useSession } from '../../context/SessionContext';
-import { useBilling } from '../../context/BillingContext';
 import { cn } from '../../utils/cn';
-import { useAppointments } from '../../context/AppointmentsContext';
-import { useLab } from '../../context/LabContext';
-import { PORTAL_PATIENT_ID as PATIENT_ID } from '../../data/accessRoles';
-import { usePatients } from '../../context/PatientsContext';
 
 
 type TabId = 'visits' | 'results' | 'bills';
@@ -24,24 +23,24 @@ const TABS: { id: TabId; label: string; icon: React.ReactNode }[] = [
 ];
 
 export const PortalHome: React.FC = () => {
+  const notice = usePortalNotice();
+  if (notice) return <EmptyState title={notice.title} description={notice.body} />;
+  return <PatientRecords />;
+};
+
+function PatientRecords() {
   const { role } = useSession();
   const [tab, setTab] = useState<TabId>('visits');
 
-  const patient = usePatients().getPatient(PATIENT_ID);
-
-  const { appointments: allAppointments } = useAppointments();
-  const appointments = useMemo(() => allAppointments.filter(a => a.patientId === PATIENT_ID), [allAppointments]);
+  const { patient, appointments, labs, bills, resultCount } = usePortalRecords();
+  const today=useClinicalState().data.today??todayKey();
   const upcoming = useMemo(
     () => appointments
-      .filter(a => a.status === 'Scheduled')
+      .filter(a => a.status === 'Scheduled' && a.date>=today)
       .sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`)),
-    [appointments]
+    [appointments,today]
   );
-  const past = useMemo(() => appointments.filter(a => a.status !== 'Scheduled'), [appointments]);
-  const { tests } = useLab();
-  const labs = useMemo(() => tests.filter(t => t.patientId === PATIENT_ID), [tests]);
-  const { bills: allBills } = useBilling();
-  const bills = useMemo(() => allBills.filter(b => b.patientId === PATIENT_ID), [allBills]);
+  const past = useMemo(() => appointments.filter(a => a.status !== 'Scheduled'||a.date<today), [appointments,today]);
   const prescriptions = useMemo(
     () => (patient?.medicalHistory ?? []).flatMap(r => r.medications).slice(0, 4),
     [patient]
@@ -85,7 +84,7 @@ export const PortalHome: React.FC = () => {
               </div>
 
               {next.notes && <p className="text-xs text-app-subtle mt-2.5 italic">{next.notes}</p>}
-              <p className="text-xs text-app-subtle mt-2.5">Need to change this visit? Call the clinic.</p>
+              <p className="text-xs text-app-subtle mt-2.5">Use Manage appointments below to request changes.</p>
             </div>
           </div>
         </GlassCard>
@@ -98,6 +97,7 @@ export const PortalHome: React.FC = () => {
           />
         </GlassCard>
       )}
+      <VisitTools visits={upcoming}/>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <GlassCard hover={false} className="reveal" style={{ animationDelay: '60ms' }}>
@@ -119,7 +119,7 @@ export const PortalHome: React.FC = () => {
             </div>
             <div className="min-w-0">
               <p className="text-xs text-app-subtle">Test results</p>
-              <p className="text-xl font-bold text-app tabular-nums">{labs.length}</p>
+              <p className="text-xl font-bold text-app tabular-nums">{resultCount}</p>
             </div>
           </div>
         </GlassCard>
@@ -195,14 +195,11 @@ export const PortalHome: React.FC = () => {
                 <EmptyState icon={FlaskConical} title="No results yet" description="Lab results are published here as soon as your clinician releases them." />
               </GlassCard>
             ) : labs.map((test, i) => {
-              // Nothing reaches the patient until a clinician has signed the result off.
-              const hidden = test.awaitingReview;
-              const hasCritical = !hidden && test.results?.some(r => r.status === 'Critical');
               return (
                 <GlassCard
                   key={test.id}
                   hover={false}
-                  className={cn('reveal', hasCritical && 'border-amber-500/30')}
+                  className={cn('reveal', test.criticalMessage && 'border-amber-500/30')}
                   style={{ animationDelay: `${i * 50}ms` }}
                 >
                   <div className="flex items-start justify-between gap-4">
@@ -210,19 +207,16 @@ export const PortalHome: React.FC = () => {
                       <p className="font-semibold text-app">{test.testName}</p>
                       <p className="text-sm text-app-muted">Ordered by {test.doctorName} · {test.orderedDate}</p>
                     </div>
-                    <GlassBadge size="sm" variant={test.status === 'Completed' && !hidden ? 'success' : 'warning'}>
-                      {hidden ? 'With your doctor' : test.status}
+                    <GlassBadge size="sm" variant={test.released ? 'success' : 'warning'}>
+                      {test.status}
                     </GlassBadge>
                   </div>
 
-                  {hidden && (
-                    <p className="mt-3 text-sm text-app-muted">Your result is in. {test.doctorName} is reviewing it and it will appear here, with a note, once they have.</p>
-                  )}
-                  {!hidden && test.patientNote && (
+                  {test.patientNote && (
                     <p className="mt-3 text-sm text-app">{test.patientNote}</p>
                   )}
 
-                  {!hidden && test.results && test.results.length > 0 && (
+                  {test.results && test.results.length > 0 && (
                     <div className="mt-4 pt-4 border-t border-[var(--border)] space-y-2">
                       {test.results.map((r, idx) => (
                         <div key={idx} className="flex items-center justify-between gap-3 text-sm">
@@ -235,12 +229,10 @@ export const PortalHome: React.FC = () => {
                           </span>
                         </div>
                       ))}
-                      {hasCritical && (
+                      {test.criticalMessage && (
                         <p className="text-xs text-amber-300 mt-3 flex items-start gap-1.5">
                           <AlertCircle className="w-3.5 h-3.5 flex-shrink-0 mt-px" />
-                          {test.criticalCalledAt
-                            ? 'Your clinician has been told about a result outside the normal range and will contact you.'
-                            : 'A result is outside the normal range. Your clinic will contact you about it.'}
+                          {test.criticalMessage}
                         </p>
                       )}
                     </div>
@@ -281,4 +273,4 @@ export const PortalHome: React.FC = () => {
       </div>
     </div>
   );
-};
+}

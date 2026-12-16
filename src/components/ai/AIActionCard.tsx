@@ -7,6 +7,7 @@ import type { LucideIcon } from 'lucide-react';
 import { GlassButton } from '../ui/GlassButton';
 import { GlassInput } from '../ui/GlassInput';
 import { useAIActions } from '../../context/AIActionsContext';
+import { isDemo } from '../../lib/supabase';
 import { useToast } from '../../context/ToastContext';
 import { useDoctors } from '../../context/DoctorsContext';
 import { useAppointments } from '../../context/AppointmentsContext';
@@ -62,10 +63,18 @@ export const AIActionCard: React.FC<{ action: AIAction; index?: number; stacked?
         : null;
 
   const status = statusOf(action.id);
-  const { icon: Icon, tint, ring, verb } = KIND_META[action.kind];
+  const { icon: Icon, tint, ring, verb: demoVerb } = KIND_META[action.kind];
+  const verb = isDemo ? demoVerb : action.booking ? 'Booked' : 'Approved';
   // Who it's for, on every state of the card. Stock drafts have no patient.
   const forWhom = action.patientId && !hidePatient && <span className="font-normal text-app-muted"> · {action.patientName}</span>;
   // A clinical draft can't be signed blind: the first click opens the reasoning, the second signs.
+  const approveLabel = action.requiresClinician ? 'Sign & approve'
+    : action.reassign ? 'Move visit'
+    : action.booking ? 'Book visit'
+    : action.invoice ? 'Issue invoice'
+    : action.reminder ? 'Open email'
+    : action.labOrder ? 'Order test'
+    : 'Approve';
   const mustReview = action.requiresClinician && !showWhy;
   // A role only approves the kinds of work it owns; everything else is visible
   // but read-only, so nobody is left wondering where a draft went.
@@ -77,8 +86,8 @@ export const AIActionCard: React.FC<{ action: AIAction; index?: number; stacked?
   const allergy = action.kind === 'medication' ? allergyConflict(orderText, patient?.allergies) : undefined;
   const pregnancy = action.kind === 'medication' && isPregnant(patient?.medicalHistory, todayKey()) ? pregnancyConflict(orderText) : undefined;
 
-  const handleApprove = () => {
-    approve(action.id);
+  const handleApprove = async () => {
+    if (!await approve(action.id)) return;
     toast(`${verb}: ${action.label}`, {
       description: `${action.patientName} · ${action.detail}`,
       variant: 'ai',
@@ -86,8 +95,8 @@ export const AIActionCard: React.FC<{ action: AIAction; index?: number; stacked?
     });
   };
 
-  const handleDismiss = () => {
-    dismiss(action.id);
+  const handleDismiss = async () => {
+    if (!await dismiss(action.id)) return;
     toast('Draft dismissed', {
       description: `${action.label} for ${action.patientName} was not actioned.`,
       variant: 'warning',
@@ -180,7 +189,7 @@ export const AIActionCard: React.FC<{ action: AIAction; index?: number; stacked?
           <p className="text-sm font-medium text-app-muted">{action.label}{forWhom}</p>
           <p className="text-xs text-app-subtle mt-0.5 leading-relaxed">{action.detail}</p>
         </div>
-        <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-semibold bg-[var(--surface-3)] text-app-subtle flex-shrink-0">
+        <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold bg-[var(--surface-3)] text-app-subtle flex-shrink-0">
           <Lock className="w-2.5 h-2.5" />
           Not your queue
         </span>
@@ -203,15 +212,16 @@ export const AIActionCard: React.FC<{ action: AIAction; index?: number; stacked?
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-sm font-semibold text-app">{action.label}{forWhom}</p>
             {action.requiresClinician && (
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-amber-500/15 text-amber-300">
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-xs font-semibold bg-amber-500/15 text-amber-300">
                 <ShieldCheck className="w-2.5 h-2.5" /> Clinician sign-off
               </span>
             )}
-            <span className="inline-flex items-center gap-1 text-[10px] text-app-subtle">
+            {action.minutesSaved > 0 && <span className="inline-flex items-center gap-1 text-xs text-app-subtle">
               <Clock className="w-2.5 h-2.5" /> saves ~{action.minutesSaved} min
-            </span>
+            </span>}
           </div>
 
+          {!isDemo && action.booking && <p className="text-xs text-app-muted mt-1">Requested · {action.source}</p>}
           {editing ? (
             <div className="mt-2">
               <div className="flex flex-col sm:flex-row gap-2">
@@ -252,19 +262,19 @@ export const AIActionCard: React.FC<{ action: AIAction; index?: number; stacked?
                 </div>
               </div>
               {problem && (action.booking || action.labOrder) && (
-                <p role="alert" className="text-[11px] text-amber-500 mt-1.5">{problem}</p>
+                <p role="alert" className="text-sm text-amber-500 mt-1.5">{problem}</p>
               )}
             </div>
           ) : (
-            <p className="text-xs text-app-muted mt-1 leading-relaxed">{action.detail}</p>
+            <p className="text-sm text-app-muted mt-1 leading-relaxed">{action.detail}</p>
           )}
           {allergy && (
-            <p role="alert" className="mt-2 px-2.5 py-1.5 rounded-lg border border-red-500/30 bg-red-500/10 text-[11px] font-semibold text-app">
+            <p role="alert" className="mt-2 px-2.5 py-1.5 rounded-lg border border-red-500/30 bg-red-500/10 text-sm font-semibold text-app">
               Can't approve: {action.patientName} has a recorded {allergy} allergy. Edit the drug or dismiss the draft.
             </p>
           )}
           {pregnancy && !allergy && (
-            <p role="alert" className="mt-2 px-2.5 py-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 text-[11px] font-semibold text-app">
+            <p role="alert" className="mt-2 px-2.5 py-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 text-sm font-semibold text-app">
               {action.patientName} is pregnant: {pregnancy} are avoided in pregnancy. Approve only if you mean to.
             </p>
           )}
@@ -272,7 +282,7 @@ export const AIActionCard: React.FC<{ action: AIAction; index?: number; stacked?
           <button
             onClick={() => setShowWhy(v => !v)}
             aria-expanded={showWhy}
-            className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-app-subtle hover:text-app transition-colors focus-ring rounded"
+            className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-app-subtle hover:text-app transition-colors focus-ring rounded"
           >
             <Info className="w-3 h-3" />
             {showWhy ? 'Hide reasoning' : 'Why this?'}
@@ -280,20 +290,20 @@ export const AIActionCard: React.FC<{ action: AIAction; index?: number; stacked?
 
           {showWhy && (
             <div className="mt-2 p-2.5 rounded-lg bg-[var(--surface-2)] border border-[var(--border)]">
-              <p className="text-[11px] text-app-muted leading-relaxed">{action.rationale}</p>
-              <p className="text-[11px] text-app-subtle mt-1.5 italic">Source signal: “{action.source}”</p>
+              <p className="text-sm text-app-muted leading-relaxed">{action.rationale}</p>
+              <p className="text-sm text-app-subtle mt-1.5 italic">Source signal: “{action.source}”</p>
             </div>
           )}
         </div>
 
         {!editing && (
-          <div className={cn('flex items-center justify-end gap-1 flex-shrink-0 w-full', !stacked && 'sm:w-auto')}>
+          <div className={cn('flex flex-wrap items-center justify-end gap-1 w-full', !stacked && 'sm:w-auto')}>
             {/* ponytail: a filed record or patient note isn't edited here yet — the text would change, not what's filed. */}
-            {!action.record && !action.labReview && (
+            {!action.record && !action.labReview && (isDemo || !action.oneAtATime) && (
               <button
                 onClick={() => setEditing(true)}
                 aria-label={`Edit ${action.label}`}
-                className="p-1.5 rounded-lg text-app-subtle hover:text-app hover:bg-[var(--surface-2)] transition-colors focus-ring"
+                className="p-2.5 rounded-lg text-app-muted hover:text-app hover:bg-[var(--surface-2)] transition-colors focus-ring"
               >
                 <Pencil className="w-3.5 h-3.5" />
               </button>
@@ -301,7 +311,7 @@ export const AIActionCard: React.FC<{ action: AIAction; index?: number; stacked?
             <button
               onClick={handleDismiss}
               aria-label={`Dismiss ${action.label}`}
-              className="p-1.5 rounded-lg text-app-subtle hover:text-red-400 hover:bg-red-500/10 transition-colors focus-ring"
+              className="p-2.5 rounded-lg text-app-muted hover:text-red-400 hover:bg-red-500/10 transition-colors focus-ring"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -311,7 +321,7 @@ export const AIActionCard: React.FC<{ action: AIAction; index?: number; stacked?
               </GlassButton>
             ) : (
               <GlassButton size="sm" variant="primary" onClick={handleApprove} disabled={!!allergy} className="ml-1">
-                <Check className="w-3.5 h-3.5" /> {action.requiresClinician ? 'Sign & approve' : 'Approve'}
+                <Check className="w-3.5 h-3.5" /> {approveLabel}
               </GlassButton>
             )}
           </div>

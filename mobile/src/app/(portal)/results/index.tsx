@@ -1,17 +1,16 @@
+import { usePortalRecords } from '@shared/hooks/usePortalRecords';
 import React, { useMemo } from 'react';
 import { FlatList, Text, View } from 'react-native';
 import { Stack } from 'expo-router';
-import { useLab } from '@shared/context/LabContext';
-import { PORTAL_PATIENT_ID } from '@shared/data/accessRoles';
 import { Badge, Card, Empty } from '@/components/ui';
 import { useColors } from '@/theme';
 
 export default function Results() {
   const c = useColors();
-  const { tests } = useLab();
+  const { labs } = usePortalRecords();
   const mine = useMemo(
-    () => tests.filter(t => t.patientId === PORTAL_PATIENT_ID).sort((a, b) => b.orderedDate.localeCompare(a.orderedDate)),
-    [tests],
+    () => [...labs].sort((a, b) => b.orderedDate.localeCompare(a.orderedDate)),
+    [labs],
   );
   const flag = { Normal: c.success, Abnormal: c.warning, Critical: c.danger };
 
@@ -24,16 +23,16 @@ export default function Results() {
         data={mine}
         keyExtractor={t => t.id}
         renderItem={({ item: t }) => {
-          const critical = t.results?.some(r => r.status === 'Critical');
           return (
-            <Card style={critical ? { borderColor: c.warning } : undefined}>
+            <Card style={t.criticalMessage ? { borderColor: c.warning } : undefined}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text style={{ color: c.text, fontWeight: '600' }}>{t.testName}</Text>
                   <Text style={{ color: c.muted }}>Ordered by {t.doctorName} · {t.orderedDate}</Text>
                 </View>
-                <Badge label={t.status} color={t.status === 'Completed' ? c.success : c.warning} />
+                <Badge label={t.status} color={t.released ? c.success : c.warning} />
               </View>
+              {t.patientNote ? <Text style={{ color: c.text }}>{t.patientNote}</Text> : null}
               {t.results?.map(r => (
                 <View key={r.parameter} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
                   <Text style={{ color: c.muted, flex: 1 }}>{r.parameter}</Text>
@@ -42,9 +41,9 @@ export default function Results() {
                   </Text>
                 </View>
               ))}
-              {critical ? (
+              {t.criticalMessage ? (
                 <Text style={{ color: c.warning }}>
-                  Your clinician has been told about a result outside the normal range and will contact you.
+                  {t.criticalMessage}
                 </Text>
               ) : null}
             </Card>

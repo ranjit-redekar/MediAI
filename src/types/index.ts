@@ -82,6 +82,9 @@ export interface Schedule {
 }
 
 export interface Appointment {
+  /** Hospital time zone for persisted calendar slots. */
+  timeZone?: string;
+  slotId?: string;
   id: string;
   patientId: string;
   patientName: string;

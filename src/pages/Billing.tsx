@@ -1,3 +1,4 @@
+import { useClinicalStore } from '../context/clinical';
 import React, { useMemo, useState } from 'react';
 import { CreditCard, DollarSign, Receipt, FileWarning, Eye } from 'lucide-react';
 import { GlassCard } from '../components/ui/GlassCard';
@@ -8,9 +9,11 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { SearchInput } from '../components/ui/SearchInput';
 import { FilterTabs } from '../components/ui/FilterTabs';
 import { EmptyState } from '../components/ui/EmptyState';
-import { SortableHeader, TableHeader, useSort } from '../components/ui/DataTable';
+import { useSort } from '../hooks/useSort';
+import { SortableHeader, TableHeader } from '../components/ui/DataTable';
 import { MiniStat } from '../components/ui/StatCard';
 import { useNavigate } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useBilling } from '../context/BillingContext';
 import { useAIActions } from '../context/AIActionsContext';
 import { useToast } from '../context/ToastContext';
@@ -28,17 +31,26 @@ const statusVariant = (status: string) => {
 export const Billing: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [selected, setSelected] = useState<Bill | null>(null);
+  const [params, setParams] = useSearchParams();
   const { sortKey, direction, onSort, sortRows } = useSort<Bill>('date', 'desc');
   const { bills, updateBill } = useBilling();
+  const selected = bills.find(bill => bill.id === params.get('invoice')) ?? null;
+  const setSelected = (bill: Bill | null) => {
+    const next = new URLSearchParams(params);
+    if (bill) next.set('invoice', bill.id);
+    else next.delete('invoice');
+    setParams(next, { replace: true });
+  };
   const { pending } = useAIActions();
+  const store = useClinicalStore();
   const { toast } = useToast();
   const navigate = useNavigate();
   // Reminders this role can approve; the banner points at them instead of a filter.
   const reminders = pending.filter(a => a.reminder).length;
 
-  const recordPayment = (bill: Bill) => {
+  const recordPayment = async (bill: Bill) => {
     updateBill(bill.id, { status: 'Paid', paymentMethod: 'Paid at desk' });
+    if (!await store.flush()) return;
     setSelected(null);
     toast('Payment recorded', {
       description: `${bill.id} · $${bill.total.toFixed(2)} from ${bill.patientName}`,
@@ -61,7 +73,8 @@ export const Billing: React.FC = () => {
         !query ||
         bill.patientName.toLowerCase().includes(query) ||
         bill.id.toLowerCase().includes(query);
-      const matchesStatus = statusFilter === 'all' || bill.status === statusFilter;
+      const matchesStatus = statusFilter === 'all' || bill.status === statusFilter ||
+        (statusFilter === 'open' && bill.status !== 'Paid');
       return matchesSearch && matchesStatus;
     });
     return sortRows(rows, {
@@ -83,23 +96,24 @@ export const Billing: React.FC = () => {
   const resetFilters = () => { setSearchTerm(''); setStatusFilter('all'); };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
+        department="billing"
         title="Billing"
         subtitle="Track invoices, payments, and outstanding balances"
       />
 
       {overdueCount > 0 && (
-        <div className="reveal flex items-start gap-3 p-4 rounded-2xl bg-red-500/[0.07] border border-red-500/20">
+        <div className="reveal flex flex-wrap items-center gap-3 p-4 rounded-2xl bg-red-500/[0.07] border border-red-500/20">
           <FileWarning className="w-5 h-5 text-red-400 flex-shrink-0 mt-0.5" />
-          <div className="flex-1 min-w-0">
+          <div className="flex-1 basis-48 min-w-0">
             <p className="text-sm font-semibold text-app">
               {overdueCount} invoice{overdueCount === 1 ? ' is' : 's are'} overdue
             </p>
             <p className="text-xs text-app-muted mt-0.5">
               {reminders > 0
                 ? `${reminders} reminder email${reminders === 1 ? ' is' : 's are'} written and waiting for your approval.`
-                : 'Chase these first — they account for the largest share of your outstanding balance.'}
+                : 'Review overdue invoices and payment details.'}
             </p>
           </div>
           {reminders > 0 ? (
@@ -114,17 +128,25 @@ export const Billing: React.FC = () => {
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-        <MiniStat icon={DollarSign} label="Collected" value={totalRevenue} prefix="$" tint="text-emerald-400" ring="bg-emerald-500/15" index={0} />
-        <MiniStat icon={CreditCard} label="Outstanding" value={pendingAmount} prefix="$" tint="text-amber-400" ring="bg-amber-500/15" index={1} />
-        <MiniStat icon={Receipt} label="Total Invoices" value={bills.length} tint="text-primary-light" ring="bg-primary/15" index={2} />
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        {([
+          ['Paid', 'Collected', totalRevenue, DollarSign, 'text-emerald-400', 'bg-emerald-500/15'],
+          ['open', 'Outstanding', pendingAmount, CreditCard, 'text-amber-400', 'bg-amber-500/15'],
+          ['all', 'All invoices', bills.length, Receipt, 'text-primary-light', 'bg-primary/15'],
+        ] as const).map(([key, label, value, icon, tint, ring]) => (
+          <button key={key} aria-pressed={statusFilter === key} onClick={() => setStatusFilter(statusFilter === key ? 'all' : key)}
+            className="last:col-span-2 sm:last:col-span-1 rounded-2xl text-left focus-ring">
+            <MiniStat icon={icon} label={label} value={value} tint={tint} ring={ring}
+              prefix={key === 'all' ? undefined : '$'} decimals={key === 'all' ? 0 : 2} />
+          </button>
+        ))}
       </div>
 
-      <GlassCard padding="sm" hover={false}>
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <GlassCard padding="none" hover={false} className="overflow-hidden">
+        <div className="p-4 flex flex-wrap items-center justify-between gap-3 border-b border-line">
           <SearchInput
-            width="lg"
-            placeholder="Search by patient or invoice ID…"
+            width="md"
+            placeholder="Patient name or invoice ID"
             value={searchTerm}
             onChange={e => setSearchTerm(e.target.value)}
             aria-label="Search invoices"
@@ -136,9 +158,7 @@ export const Billing: React.FC = () => {
             label="Filter invoices by status"
           />
         </div>
-      </GlassCard>
-
-      <GlassCard padding="none" hover={false} className="overflow-hidden">
+        {statusFilter === 'open' && <p role="status" className="px-4 py-2 text-sm text-app-muted">Showing pending and overdue invoices</p>}
         {filteredBills.length === 0 ? (
           <EmptyState
             icon={Receipt}

@@ -10,6 +10,7 @@ interface GlassModalProps {
   /** Optional supporting line under the title. */
   description?: string;
   children: React.ReactNode;
+  drawer?: boolean;
   size?: 'sm' | 'md' | 'lg' | 'xl';
   /** Sticky action row pinned to the bottom of the modal. */
   footer?: React.ReactNode;
@@ -24,6 +25,7 @@ export const GlassModal: React.FC<GlassModalProps> = ({
   title,
   description,
   children,
+  drawer = false,
   size = 'md',
   footer,
 }) => {
@@ -89,7 +91,7 @@ export const GlassModal: React.FC<GlassModalProps> = ({
   // Portalled to <body>: rendered inside a page, a `space-y-*` parent gives the
   // fixed overlay a top margin, leaving a strip of the header uncovered.
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className={cn('fixed inset-0 z-50 flex', drawer ? 'justify-end' : 'items-center justify-center p-4')}>
       <div
         className="glass-modal-backdrop absolute inset-0 bg-black/60 backdrop-blur-sm"
         onClick={onClose}
@@ -103,12 +105,12 @@ export const GlassModal: React.FC<GlassModalProps> = ({
         aria-labelledby={titleId}
         aria-describedby={description ? descId : undefined}
         className={cn(
-          'reveal-pop glass-modal relative w-full backdrop-blur-xl border rounded-2xl shadow-lifted',
-          'max-h-[calc(100vh-2rem)] flex flex-col',
+          'glass-modal relative w-full border shadow-lifted flex flex-col',
+          drawer ? 'side-panel h-dvh sm:rounded-l-3xl' : 'reveal-pop rounded-2xl max-h-[calc(100vh-2rem)]',
           sizes[size]
         )}
       >
-        <div className="flex items-start justify-between gap-4 p-6 border-b border-[var(--border)]">
+        <div className="flex items-start justify-between gap-4 p-4 sm:p-6 border-b border-[var(--border)]">
           <div className="min-w-0">
             <h2 id={titleId} className="text-xl font-semibold text-app leading-tight">{title}</h2>
             {description && (
@@ -124,10 +126,10 @@ export const GlassModal: React.FC<GlassModalProps> = ({
           </button>
         </div>
 
-        <div className="p-6 overflow-y-auto flex-1">{children}</div>
+        <div className="p-4 sm:p-6 overflow-y-auto flex-1">{children}</div>
 
         {footer && (
-          <div className="p-4 border-t border-[var(--border)] flex items-center justify-end gap-2 flex-shrink-0">
+          <div className="p-4 border-t border-[var(--border)] flex flex-wrap items-center justify-end gap-2 flex-shrink-0">
             {footer}
           </div>
         )}

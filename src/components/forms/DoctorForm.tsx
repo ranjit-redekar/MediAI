@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { GlassInput } from '../ui/GlassInput';
 import { GlassSelect } from '../ui/GlassSelect';
 import { GlassButton } from '../ui/GlassButton';
@@ -44,7 +44,7 @@ export const DoctorForm: React.FC<DoctorFormProps> = ({
   onSubmit,
   onCancel
 }) => {
-  const [formData, setFormData] = useState<Partial<Doctor>>({
+  const [formData, setFormData] = useState<Partial<Doctor>>(doctor ?? {
     name: '',
     specialty: 'Internal Medicine',
     qualification: '',
@@ -56,11 +56,7 @@ export const DoctorForm: React.FC<DoctorFormProps> = ({
     patientsCount: 0,
   });
 
-  useEffect(() => {
-    if (doctor) {
-      setFormData(doctor);
-    }
-  }, [doctor]);
+
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();

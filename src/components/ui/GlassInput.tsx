@@ -26,7 +26,7 @@ export const GlassInput: React.FC<GlassInputProps> = ({
   return (
     <div className="w-full">
       {label && (
-        <label htmlFor={id} className="block text-sm font-medium text-app-muted mb-1.5">
+        <label htmlFor={id} className="field-label">
           {label}
         </label>
       )}
@@ -38,7 +38,7 @@ export const GlassInput: React.FC<GlassInputProps> = ({
         )}
         <input
           className={cn(
-            'w-full h-11 rounded-xl glass-input border px-4 text-sm text-app',
+            'w-full h-11 rounded-xl glass-input border px-4 text-base sm:text-sm text-app',
             'outline-none transition-all duration-200 focus-ring',
             'focus:border-[var(--border-strong)]',
             icon && 'pl-10',

@@ -9,6 +9,7 @@ export interface Member {
   roleId: RoleId;
   fullName: string;
   workspaceId: string;
+  patient: { id: string; full_name: string } | null;
   workspace: Workspace;
   signedInAt: string;
 }
@@ -39,6 +40,16 @@ export async function loadMember(userId: string, email: string, claimInvites = t
   }
 
   const roleId = data.role as RoleId;
+  let patient: Member['patient'] = null;
+  if (roleId === 'patient') {
+    const link = await client.from('patient_accounts')
+      .select('patient:patients!inner(id, full_name)')
+      .eq('workspace_id', ws.id)
+      .eq('user_id', userId)
+      .maybeSingle<{ patient: NonNullable<Member['patient']> }>();
+    if (link.error) throw link.error;
+    patient = link.data?.patient ?? null;
+  }
   // Row-level security returns no invites to non-admins, which is the right answer.
   const invites = await client.from('invites').select('email, role').eq('workspace_id', ws.id);
   if (invites.error) throw invites.error;
@@ -50,6 +61,7 @@ export async function loadMember(userId: string, email: string, claimInvites = t
     roleId,
     fullName,
     workspaceId: ws.id,
+    patient,
     signedInAt: new Date().toISOString(),
     workspace: {
       name: ws.name,

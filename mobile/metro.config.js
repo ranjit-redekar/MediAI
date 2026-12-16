@@ -16,7 +16,8 @@ const NATIVE_SWAPS = {
   'context/ToastContext': 'src/context/ToastContext.tsx',
 };
 
-config.watchFolders = [...config.watchFolders, sharedSrc];
+// Journey data imports the same drug safety rules as the drafting function.
+config.watchFolders = [...config.watchFolders, sharedSrc, path.resolve(__dirname, '../supabase/functions/_shared')];
 
 const resolveDefault = config.resolver.resolveRequest;
 config.resolver.resolveRequest = (context, moduleName, platform) => {

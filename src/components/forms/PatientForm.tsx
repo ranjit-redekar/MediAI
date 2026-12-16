@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { GlassInput } from '../ui/GlassInput';
 import { GlassSelect } from '../ui/GlassSelect';
 import { GlassButton } from '../ui/GlassButton';
@@ -42,7 +42,7 @@ export const PatientForm: React.FC<PatientFormProps> = ({
   onSubmit,
   onCancel
 }) => {
-  const [formData, setFormData] = useState<Partial<Patient>>({
+  const [formData, setFormData] = useState<Partial<Patient>>(patient ?? {
     name: '',
     age: 0,
     gender: 'Male',
@@ -52,14 +52,9 @@ export const PatientForm: React.FC<PatientFormProps> = ({
     address: '',
     status: 'Active',
   });
-  const [allergyText, setAllergyText] = useState('');
+  const [allergyText, setAllergyText] = useState(patient?.allergies === undefined ? '' : patient.allergies.join(', ') || 'None known');
 
-  useEffect(() => {
-    if (patient) {
-      setFormData(patient);
-      setAllergyText(patient.allergies === undefined ? '' : patient.allergies.join(', ') || 'None known');
-    }
-  }, [patient]);
+
 
   // Blank means "not recorded". Once allergies are on file, blanking the box must not
   // quietly erase them; removing them is a deliberate "none known".

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Edit, Archive, Brain, Eye, Users } from 'lucide-react';
+import { PatientPreview } from '../../components/patients/PatientPreview';
 import { GlassCard } from '../../components/ui/GlassCard';
 import { GlassButton } from '../../components/ui/GlassButton';
 import { GlassBadge } from '../../components/ui/GlassBadge';
@@ -8,7 +9,8 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { SearchInput } from '../../components/ui/SearchInput';
 import { FilterTabs } from '../../components/ui/FilterTabs';
 import { EmptyState } from '../../components/ui/EmptyState';
-import { SortableHeader, TableHeader, useSort } from '../../components/ui/DataTable';
+import { useSort } from '../../hooks/useSort';
+import { SortableHeader, TableHeader } from '../../components/ui/DataTable';
 import { usePatients } from '../../context/PatientsContext';
 import { useToast } from '../../context/ToastContext';
 import type { Patient } from '../../types';
@@ -44,6 +46,8 @@ export const PatientList: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const { patients, updatePatient } = usePatients();
+  const [previewId, setPreviewId] = useState<string>();
+  const preview = patients.find(patient => patient.id === previewId);
   const { toast } = useToast();
   // Riskiest first: the patient who needs attention should never be seventh of eight.
   const { sortKey, direction, onSort, sortRows } = useSort<Patient>('aiRiskScore', 'desc');
@@ -56,6 +60,7 @@ export const PatientList: React.FC = () => {
     { label: 'Inactive', value: 'Inactive', count: patients.filter(p => p.status === 'Inactive').length },
   ], [patients]);
 
+  const criticalCount = statusTabs.find(tab => tab.value === 'Critical')?.count ?? 0;
   const query = searchTerm.trim().toLowerCase();
   const filteredPatients = useMemo(() => {
     const rows = patients.filter(patient => {
@@ -94,10 +99,11 @@ export const PatientList: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
+        department="patients"
         title="Patients"
-        subtitle="Manage patient records and review AI risk scoring"
+        subtitle={`${patients.length} records · ${criticalCount} critical · Select a name for a quick preview`}
         actions={
           <>
             <GlassButton variant="ghost" onClick={() => navigate('/approvals')}>
@@ -110,10 +116,10 @@ export const PatientList: React.FC = () => {
         }
       />
 
-      <GlassCard padding="sm" hover={false}>
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <GlassCard padding="none" hover={false} className="overflow-hidden">
+        <div className="p-4 flex flex-wrap items-center justify-between gap-3 border-b border-line">
           <SearchInput
-            width="lg"
+            width="md"
             placeholder="Search patients by name or ID…"
             value={searchTerm}
             onChange={e => setSearchTerm(e.target.value)}
@@ -126,9 +132,7 @@ export const PatientList: React.FC = () => {
             label="Filter patients by status"
           />
         </div>
-      </GlassCard>
 
-      <GlassCard padding="none" hover={false} className="overflow-hidden">
         {filteredPatients.length === 0 ? (
           <EmptyState
             icon={Users}
@@ -164,7 +168,7 @@ export const PatientList: React.FC = () => {
                   {filteredPatients.map(patient => (
                     <tr
                       key={patient.id}
-                      onClick={() => navigate(`/patients/${patient.id}`)}
+                      onClick={() => setPreviewId(patient.id)}
                       className="hover:bg-[var(--surface-2)] transition-colors cursor-pointer"
                     >
                       <td className="px-4 md:px-6 py-4">
@@ -175,8 +179,12 @@ export const PatientList: React.FC = () => {
                             className="w-10 h-10 rounded-full border-2 border-[var(--border)] flex-shrink-0"
                           />
                           <div className="min-w-0">
-                            <p className="font-medium text-app truncate">{patient.name}</p>
-                            <p className="text-sm text-app-subtle">{ageLabel(patient.age)} • {patient.gender}</p>
+                            <button type="button" className="font-semibold text-sm text-app hover:text-primary-light text-left focus-ring rounded" aria-label={`Preview ${patient.name}`} aria-haspopup="dialog"
+                              onClick={e => { e.stopPropagation(); setPreviewId(patient.id); }}>
+                              {patient.name}
+                            </button>
+                            <p className="text-xs text-app-muted mt-0.5">{ageLabel(patient.age)} · {patient.gender}</p>
+                            <p className="md:hidden text-xs text-app-muted">{patient.id} · {patient.status}</p>
                           </div>
                         </div>
                       </td>
@@ -205,7 +213,7 @@ export const PatientList: React.FC = () => {
                           <button
                             className="p-2 rounded-lg text-app-subtle hover:text-app hover:bg-[var(--surface-3)] transition-colors focus-ring"
                             onClick={e => { e.stopPropagation(); navigate(`/patients/${patient.id}`); }}
-                            aria-label={`View ${patient.name}`}
+                            title="Open full profile" aria-label={`View ${patient.name}`}
                           >
                             <Eye className="w-4 h-4" />
                           </button>
@@ -239,7 +247,7 @@ export const PatientList: React.FC = () => {
           </>
         )}
       </GlassCard>
-
+      {preview && <PatientPreview patient={preview} close={() => setPreviewId(undefined)} />}
     </div>
   );
 };

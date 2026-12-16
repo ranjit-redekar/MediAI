@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Outlet, useNavigate } from 'react-router-dom';
+import { Navigate, Outlet, useNavigate } from 'react-router-dom';
 import { Brain, Sparkles, LogOut, Moon, Sun, ChevronDown } from 'lucide-react';
 import { GlassButton } from '../ui/GlassButton';
 import { useSession } from '../../context/SessionContext';
@@ -17,6 +17,7 @@ export const PortalLayout: React.FC = () => {
   const { isDark, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
+  if (role.shell !== 'patient') return <Navigate to={role.home} replace />;
 
   return (
     <div className="min-h-screen flex flex-col" style={{ background: 'var(--app-bg)' }}>
@@ -36,7 +37,7 @@ export const PortalLayout: React.FC = () => {
               <p className="font-bold text-app flex items-center gap-1">
                 MediAI <Sparkles className="w-3 h-3 text-violet-400" />
               </p>
-              <p className="text-[11px] text-app-subtle">Patient portal</p>
+              <p className="text-xs text-app-subtle">Patient portal</p>
             </div>
           </button>
 
@@ -70,7 +71,7 @@ export const PortalLayout: React.FC = () => {
                     <p className="text-xs text-app-subtle truncate">{role.demoUser.email}</p>
                   </div>
                   {isDemo && (<>
-                  <p className="px-3 pb-1.5 text-[10px] uppercase tracking-wider font-semibold text-app-subtle">
+                  <p className="px-3 pb-1.5 text-xs uppercase tracking-wider font-semibold text-app-subtle">
                     Switch demo role
                   </p>
                   <div className="grid grid-cols-2 gap-1 px-1.5 pb-1.5">
@@ -78,7 +79,7 @@ export const PortalLayout: React.FC = () => {
                       <button
                         key={r.id}
                         onClick={() => { setMenuOpen(false); signInAs(r.id); navigate(r.home); }}
-                        className="text-left text-[11px] font-medium rounded-lg px-2 py-1.5 text-app-muted hover:text-app hover:bg-[var(--surface-2)] transition-colors focus-ring truncate"
+                        className="text-left text-xs font-medium rounded-lg px-2 py-1.5 text-app-muted hover:text-app hover:bg-[var(--surface-2)] transition-colors focus-ring truncate"
                       >
                         {r.name}
                       </button>
@@ -107,7 +108,7 @@ export const PortalLayout: React.FC = () => {
       </main>
 
       <footer className="py-6 text-center text-xs text-app-subtle">
-        MediAI patient portal · UI preview with sample data
+        MediAI patient portal{isDemo && ' · UI preview with sample data'}
       </footer>
     </div>
   );

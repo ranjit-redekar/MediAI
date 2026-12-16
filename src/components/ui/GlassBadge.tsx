@@ -15,12 +15,12 @@ export const GlassBadge: React.FC<GlassBadgeProps> = ({
   className
 }) => {
   const variants = {
-    default: 'bg-white/10 text-white border-white/20',
-    success: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
-    warning: 'bg-amber-500/20 text-amber-300 border-amber-500/30',
-    danger: 'bg-red-500/20 text-red-300 border-red-500/30',
-    info: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30',
-    primary: 'bg-primary/20 text-primary-light border-primary/30'
+    default: 'bg-surface-2 text-content-muted border-line',
+    success: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30',
+    warning: 'bg-amber-500/10 text-amber-300 border-amber-500/30',
+    danger: 'bg-red-500/10 text-red-300 border-red-500/30',
+    info: 'bg-cyan-500/10 text-cyan-300 border-cyan-500/30',
+    primary: 'bg-primary/10 text-indigo-300 border-primary/30'
   };
 
   const sizes = {
@@ -31,7 +31,7 @@ export const GlassBadge: React.FC<GlassBadgeProps> = ({
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded-full font-medium backdrop-blur-sm border',
+        'inline-flex items-center gap-1 rounded-full font-semibold border',
         variants[variant],
         sizes[size],
         className

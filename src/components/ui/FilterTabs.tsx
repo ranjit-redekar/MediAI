@@ -31,9 +31,9 @@ export const FilterTabs: React.FC<FilterTabsProps> = ({ tabs, value, onChange, l
           aria-selected={active}
           onClick={() => onChange(tab.value)}
           className={cn(
-            'h-9 px-3.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-2 transition-all focus-ring',
+            'h-9 px-2 sm:px-3 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors duration-200 focus-ring',
             active
-              ? 'bg-primary/15 border-primary/40 text-app'
+              ? 'bg-primary/10 border-primary/40 text-app shadow-sm'
               : 'bg-[var(--surface-2)] border-[var(--border)] text-app-muted hover:text-app hover:border-[var(--border-strong)]'
           )}
         >
@@ -41,8 +41,8 @@ export const FilterTabs: React.FC<FilterTabsProps> = ({ tabs, value, onChange, l
           {tab.count !== undefined && (
             <span
               className={cn(
-                'text-[11px] px-1.5 rounded-full tabular-nums',
-                active ? 'bg-primary/20 text-app' : 'bg-[var(--surface-3)] text-app-subtle'
+                'text-xs px-1.5 rounded-full tabular-nums',
+                active ? 'bg-primary/15 text-app' : 'bg-[var(--surface-3)] text-app-subtle'
               )}
             >
               {tab.count}

@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { Patient360 } from './Patient360';
+import React, { useState } from 'react';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft, Calendar, Phone, Mail, Droplet, Brain, AlertTriangle,
   CheckCircle, Plus, MapPin, User, Activity, FlaskConical, Clock,
@@ -24,14 +25,16 @@ import { DRAFT_ROLES } from '../../data/accessRoles';
 import type { Appointment, MedicalRecord, Patient } from '../../types';
 import { useAIActions } from '../../context/AIActionsContext';
 import { AIActionCard } from '../../components/ai/AIActionCard';
+import { LabTrends } from '../../components/patients/LabTrends';
 import { AllergyRow } from '../../components/patients/AllergyRow';
 import { APPOINTMENT_STATUS, RISK_BAR, RISK_TEXT, riskLevel } from '../../utils/status';
 import { useAppointments } from '../../context/AppointmentsContext';
 
-type TabId = 'overview' | 'history' | 'labs' | 'appointments';
+type TabId = 'timeline' | 'overview' | 'history' | 'labs' | 'appointments';
 
 const TABS: { id: TabId; label: string; icon: React.ReactNode }[] = [
   { id: 'overview', label: 'Overview', icon: <User className="w-4 h-4" /> },
+  { id: 'timeline', label:'Patient 360°', icon:<Activity size={16}/> },
   { id: 'history', label: 'Medical History', icon: <Stethoscope className="w-4 h-4" /> },
   { id: 'labs', label: 'Lab Results', icon: <FlaskConical className="w-4 h-4" /> },
   { id: 'appointments', label: 'Appointments', icon: <Calendar className="w-4 h-4" /> },
@@ -47,27 +50,33 @@ export const PatientDetail: React.FC = () => {
   const { appointments } = useAppointments();
   const patientAppointments = appointments.filter(a => a.patientId === id);
 
-  const [activeTab, setActiveTab] = useState<TabId>('overview');
+  const [params, setParams] = useSearchParams();
+  const activeTab = TABS.find(tab => tab.id === params.get('tab'))?.id ?? 'overview';
+  const start = React.useRef<HTMLButtonElement>(null);
+  const selectTab = (tab: TabId) => {
+    const next = new URLSearchParams(params);
+    if (tab === 'overview') next.delete('tab');
+    else next.set('tab', tab);
+    setParams(next, { replace: true });
+    start.current?.scrollIntoView({ block: 'start' });
+  };
 
-  const [isEditingContact, setIsEditingContact] = useState(false);
-  const [contactDraft, setContactDraft] = useState({
-    phone: patient?.phone ?? '',
-    email: patient?.email ?? '',
-    status: patient?.status ?? 'Active'
-  });
+  // Edit mode belongs to one patient: moving to another record leaves it, so a
+  // half-typed draft can never be saved onto the wrong person.
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const isEditingContact = !!patient && editingId === patient.id;
+  const [contactDraft, setContactDraft] = useState({ phone: '', email: '', status: 'Active' as NonNullable<typeof patient>['status'] });
 
-  useEffect(() => {
+  /** The draft starts from the record as it is when editing begins. */
+  const startContactEdit = () => {
     if (!patient) return;
-    setContactDraft({
-      phone: patient.phone,
-      email: patient.email,
-      status: patient.status
-    });
-  }, [patient]);
+    setContactDraft({ phone: patient.phone, email: patient.email, status: patient.status });
+    setEditingId(patient.id);
+  };
 
   const handleContactSave = () => {
     if (patient) updatePatient(patient.id, contactDraft);
-    setIsEditingContact(false);
+    setEditingId(null);
   };
 
   if (!patient) {
@@ -102,255 +111,213 @@ export const PatientDetail: React.FC = () => {
       {/* Back */}
       <button
         onClick={() => navigate('/patients')}
-        className="flex items-center gap-2 text-white/60 hover:text-white transition-colors group"
+        ref={start} className="flex items-center gap-2 text-app-muted hover:text-app transition-colors group focus-ring"
       >
         <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
         <span className="text-sm">Back to Patients</span>
       </button>
 
-      {/* Patient Hero Banner */}
-      <div className="relative overflow-hidden rounded-3xl">
-        <div className="absolute inset-0 glass-card rounded-3xl" />
-        <div className={`absolute inset-0 rounded-3xl bg-gradient-to-r to-transparent ${
-          patient.status === 'Critical' ? 'from-red-500/20 via-red-500/[0.05]' :
-          patient.aiRiskScore && riskLevel(patient.aiRiskScore) !== 'Low' ? 'from-amber-500/20 via-amber-500/[0.05]' :
-          'from-indigo-500/15 via-violet-500/[0.06]'}`} />
-
-        <div className="relative p-6 md:p-8">
-          <div className="flex flex-col md:flex-row gap-6 items-start">
-            {/* Avatar + Status */}
-            <div className="relative flex-shrink-0">
-              <img
-                src={patient.avatar}
-                alt={patient.name}
-                className="w-24 h-24 md:w-32 md:h-32 rounded-3xl border-4 border-white/20 object-cover shadow-2xl"
-              />
+      <header className="sticky top-0 z-20 rounded-2xl border border-[var(--border)] bg-[var(--surface-solid)] shadow-sm p-3 sm:p-4 space-y-3 max-h-[48dvh] overflow-y-auto">
+        <div className="flex items-center gap-3">
+          <img src={patient.avatar} alt="" className="hidden sm:block w-12 h-12 rounded-xl object-cover" />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-lg sm:text-xl font-bold tracking-tight text-app break-words min-w-0">{patient.name}</h1>
+              {patient.status === 'Critical' && <GlassBadge variant="danger"><AlertTriangle className="w-4 h-4" /> Critical</GlassBadge>}
             </div>
+            <p className="text-sm text-app-muted break-words">
+              ID {patient.id} · {ageLabel(patient.age)} · {patient.gender}
+              {patient.bloodGroup && <span className="inline-flex items-center gap-1 ml-2"><Droplet className="w-3.5 h-3.5 text-red-500" />{patient.bloodGroup}</span>}
+            </p>
+          </div>
+          <div className="flex items-center gap-1">
+            <GlassButton variant="primary" size="sm" aria-label="Add Record" title="Add Record" onClick={() => navigate(`/patients/${patient.id}/records/new`)}>
+              <FileText className="w-4 h-4" /><span className="hidden sm:inline">Add Record</span>
+            </GlassButton>
+            <GlassButton variant="ghost" size="sm" aria-label="New Appointment" title="New Appointment" onClick={() => navigate(`/appointments/new?patient=${patient.id}`)}>
+              <CalendarPlus className="w-4 h-4" /><span className="hidden xl:inline">New Appointment</span>
+            </GlassButton>
+            <GlassButton variant="ghost" size="sm" aria-label="Edit patient" title="Edit patient" onClick={() => navigate(`/patients/${patient.id}/edit`)}>
+              <Pencil className="w-4 h-4" />
+            </GlassButton>
+          </div>
+        </div>
+        <div className="[&>*]:mt-0 [overflow-wrap:anywhere]">
+          <AllergyRow allergies={patient.allergies} />
+        </div>
+        <nav aria-label="Patient sections" className="flex overflow-x-auto [&>button]:shrink-0 [&>button]:flex-1 [&>button]:px-2 gap-1 rounded-xl bg-[var(--surface-2)] p-1">
+          {TABS.map(tab => (
+            <button
+              key={tab.id}
+              aria-current={activeTab === tab.id ? 'page' : undefined}
+              aria-label={tab.id === 'labs' && criticalLabs.length ? `Lab Results, ${criticalLabs.length} critical` : tab.label}
+              onClick={() => selectTab(tab.id)}
+              className={cn('focus-ring flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs sm:text-sm font-semibold',
+                activeTab === tab.id ? 'bg-primary text-white shadow-sm' : 'text-app-muted hover:text-app hover:bg-[var(--surface-3)]')}
+            >
+              <span className="hidden lg:inline">{tab.icon}</span>
+              <span className="hidden md:inline">{tab.label}</span>
+              <span className="md:hidden">{{ timeline:'360°', overview: 'Overview', history: 'History', labs: 'Labs', appointments: 'Visits' }[tab.id]}</span>
+              {tab.id === 'labs' && criticalLabs.length > 0 && (
+                <span className="px-1.5 rounded-full bg-red-600 text-white text-xs">{criticalLabs.length}</span>
+              )}
+              {tab.id === 'history' && <span className="hidden lg:inline tabular-nums">({medicalRecords.length})</span>}
+            </button>
+          ))}
+        </nav>
+      </header>
 
-            {/* Core Info */}
-            <div className="flex-1 min-w-0">
-              <div className="flex flex-wrap items-center gap-3 mb-1">
-                <h1 className="text-2xl sm:text-[28px] font-bold text-app tracking-tight">{patient.name}</h1>
-                {patient.status === 'Critical' && (
-                  <span className="flex items-center gap-1 px-3 py-1 rounded-full bg-red-500/20 border border-red-500/40 text-red-300 text-sm">
-                    <AlertTriangle className="w-3.5 h-3.5" /> Critical
-                  </span>
-                )}
-              </div>
-              <p className="text-white/50 text-sm mb-4">ID: {patient.id} · Registered {patient.registrationDate}</p>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                <div className="flex items-center gap-2">
-                  <div className="p-1.5 rounded-lg bg-white/10">
-                    <User className="w-3.5 h-3.5 text-white/60" />
+      {activeTab === 'overview' && (
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-1)]">
+          <div className="p-4 sm:p-5">
+            <div className="flex flex-col md:flex-row gap-4 items-start">
+              <div className="w-full flex-1 min-w-0">
+                <h2 className="font-semibold text-app">Contact details</h2>
+                <p className="text-app-muted text-sm mb-4">Registered {patient.registrationDate}</p>
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <div className="flex items-center gap-2">
+                    <div className="p-1.5 rounded-lg bg-white/10">
+                      <Phone className="w-3.5 h-3.5 text-app-muted" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs text-app-muted">Phone</p>
+                      {isEditingContact ? (
+                        <input
+                          value={contactDraft.phone}
+                          onChange={(e) => setContactDraft(d => ({ ...d, phone: e.target.value }))}
+                          className="w-full bg-[var(--surface-input)] border border-[var(--border-strong)] rounded-lg px-2 py-1 text-sm text-app"
+                        />
+                      ) : (
+                        <p className="text-sm font-medium text-app break-words">{patient.phone}</p>
+                      )}
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-xs text-white/40">Age / Gender</p>
-                    <p className="text-sm font-medium text-white">{ageLabel(patient.age)} · {patient.gender}</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className="p-1.5 rounded-lg bg-red-500/20">
-                    <Droplet className="w-3.5 h-3.5 text-red-400" />
-                  </div>
-                  <div>
-                    <p className="text-xs text-white/40">Blood Group</p>
-                    <p className="text-sm font-medium text-white">{patient.bloodGroup}</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className="p-1.5 rounded-lg bg-white/10">
-                    <Phone className="w-3.5 h-3.5 text-white/60" />
-                  </div>
-                  <div>
-                    <p className="text-xs text-white/40">Phone</p>
-                    {isEditingContact ? (
-                      <input
-                        value={contactDraft.phone}
-                        onChange={(e) => setContactDraft(d => ({ ...d, phone: e.target.value }))}
-                        className="w-full bg-white/5 border border-white/20 rounded-lg px-2 py-1 text-sm text-white"
-                      />
-                    ) : (
-                      <p className="text-sm font-medium text-white">{patient.phone}</p>
-                    )}
+                  <div className="flex items-center gap-2">
+                    <div className="p-1.5 rounded-lg bg-white/10">
+                      <Mail className="w-3.5 h-3.5 text-app-muted" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs text-app-muted">Email</p>
+                      {isEditingContact ? (
+                        <input
+                          value={contactDraft.email}
+                          onChange={(e) => setContactDraft(d => ({ ...d, email: e.target.value }))}
+                          className="w-full bg-[var(--surface-input)] border border-[var(--border-strong)] rounded-lg px-2 py-1 text-sm text-app"
+                        />
+                      ) : (
+                        <p className="text-sm font-medium text-white truncate">{patient.email}</p>
+                      )}
+                    </div>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <div className="p-1.5 rounded-lg bg-white/10">
-                    <Mail className="w-3.5 h-3.5 text-white/60" />
-                  </div>
-                  <div>
-                    <p className="text-xs text-white/40">Email</p>
-                    {isEditingContact ? (
-                      <input
-                        value={contactDraft.email}
-                        onChange={(e) => setContactDraft(d => ({ ...d, email: e.target.value }))}
-                        className="w-full bg-white/5 border border-white/20 rounded-lg px-2 py-1 text-sm text-white"
-                      />
-                    ) : (
-                      <p className="text-sm font-medium text-white truncate">{patient.email}</p>
-                    )}
-                  </div>
-                </div>
-              </div>
-              <AllergyRow allergies={patient.allergies} />
-              <div className="mt-4 flex items-center gap-2">
-                <span className="text-xs text-white/40">Status</span>
-                {isEditingContact ? (
-                  <select
-                    value={contactDraft.status}
-                    onChange={(e) => setContactDraft(d => ({ ...d, status: e.target.value as typeof contactDraft.status }))}
-                    className="bg-white/5 border border-white/20 rounded-lg px-2 py-1 text-sm text-white"
-                  >
-                    {['Active', 'Inactive', 'Critical'].map(option => (
-                      <option key={option} value={option} className="bg-slate-900">
-                        {option}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <GlassBadge variant={patient.status === 'Critical' ? 'danger' : patient.status === 'Active' ? 'success' : 'default'}>
-                    {patient.status}
-                  </GlassBadge>
-                )}
-                <GlassButton
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    if (isEditingContact) {
-                      handleContactSave();
-                    } else {
-                      setIsEditingContact(true);
-                    }
-                  }}
-                >
-                  {isEditingContact ? 'Save' : 'Edit info'}
-                </GlassButton>
-                {isEditingContact && (
+                <div className="mt-4 flex flex-wrap items-center gap-2">
+                  <span className="text-xs text-app-muted">Status</span>
+                  {isEditingContact ? (
+                    <select
+                      value={contactDraft.status}
+                      onChange={(e) => setContactDraft(d => ({ ...d, status: e.target.value as typeof contactDraft.status }))}
+                      className="bg-[var(--surface-input)] border border-[var(--border-strong)] rounded-lg px-2 py-1 text-sm text-app"
+                    >
+                      {['Active', 'Inactive', 'Critical'].map(option => (
+                        <option key={option} value={option} className="bg-[var(--surface-solid)]">
+                          {option}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <GlassBadge variant={patient.status === 'Critical' ? 'danger' : patient.status === 'Active' ? 'success' : 'default'}>
+                      {patient.status}
+                    </GlassBadge>
+                  )}
                   <GlassButton
                     variant="ghost"
                     size="sm"
                     onClick={() => {
-                      setIsEditingContact(false);
-                      setContactDraft({
-                        phone: patient.phone,
-                        email: patient.email,
-                        status: patient.status
-                      });
+                      if (isEditingContact) {
+                        handleContactSave();
+                      } else {
+                        startContactEdit();
+                      }
                     }}
                   >
-                    Cancel
+                    {isEditingContact ? 'Save' : 'Edit contact'}
                   </GlassButton>
-                )}
+                  {isEditingContact && (
+                    <GlassButton
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setEditingId(null)}
+                    >
+                      Cancel
+                    </GlassButton>
+                  )}
+                </div>
               </div>
+
+              {/* AI Risk Score */}
+              {patient.aiRiskScore !== undefined && (
+                <div className="flex-shrink-0 w-full md:w-36">
+                  <div className="p-4 rounded-2xl bg-white/5 border border-white/10 text-center">
+                    <div className="flex items-center justify-center gap-1.5 mb-3">
+                      <Brain className="w-4 h-4 text-violet-400" />
+                      <span className="text-xs font-medium text-violet-300">AI Risk Score</span>
+                      <Sparkles className="w-3 h-3 text-violet-400" />
+                    </div>
+                    <div className={`text-4xl font-bold mb-1 ${RISK_TEXT[riskLevel(patient.aiRiskScore)]}`}>
+                      {patient.aiRiskScore}
+                      <span className="text-lg text-white/30">/100</span>
+                    </div>
+                    <div className="h-2 bg-white/10 rounded-full overflow-hidden mb-2">
+                      <div
+                        className={`h-full rounded-full transition-all duration-1000 ${RISK_BAR[riskLevel(patient.aiRiskScore)]}`}
+                        style={{ width: `${patient.aiRiskScore}%` }}
+                      />
+                    </div>
+                    <span className={`text-xs font-medium ${RISK_TEXT[riskLevel(patient.aiRiskScore)]}`}>
+                      {riskLevel(patient.aiRiskScore)} Risk
+                    </span>
+                  </div>
+                </div>
+              )}
             </div>
 
-            {/* AI Risk Score */}
-            {patient.aiRiskScore !== undefined && (
-              <div className="flex-shrink-0 w-full md:w-44">
-                <div className="p-4 rounded-2xl bg-white/5 border border-white/10 text-center">
-                  <div className="flex items-center justify-center gap-1.5 mb-3">
-                    <Brain className="w-4 h-4 text-violet-400" />
-                    <span className="text-xs font-medium text-violet-300">AI Risk Score</span>
-                    <Sparkles className="w-3 h-3 text-violet-400" />
-                  </div>
-                  <div className={`text-4xl font-bold mb-1 ${RISK_TEXT[riskLevel(patient.aiRiskScore)]}`}>
-                    {patient.aiRiskScore}
-                    <span className="text-lg text-white/30">/100</span>
-                  </div>
-                  <div className="h-2 bg-white/10 rounded-full overflow-hidden mb-2">
-                    <div
-                      className={`h-full rounded-full transition-all duration-1000 ${RISK_BAR[riskLevel(patient.aiRiskScore)]}`}
-                      style={{ width: `${patient.aiRiskScore}%` }}
-                    />
-                  </div>
-                  <span className={`text-xs font-medium ${RISK_TEXT[riskLevel(patient.aiRiskScore)]}`}>
-                    {riskLevel(patient.aiRiskScore)} Risk
-                  </span>
+            {/* Latest Vitals Strip */}
+            {latestRecord?.vitals && (
+              <div className="mt-6 pt-6 border-t border-white/10">
+                <p className="text-xs text-app-muted mb-3 flex items-center gap-1.5">
+                  <Activity className="w-3.5 h-3.5" />
+                  Latest Vitals — {latestRecord.date}
+                </p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+                  {latestRecord.vitals.bloodPressure && (
+                    <VitalChip icon={<Heart className="w-3.5 h-3.5 text-red-400" />} label="BP" value={latestRecord.vitals.bloodPressure} unit="mmHg" />
+                  )}
+                  {latestRecord.vitals.heartRate && (
+                    <VitalChip icon={<Activity className="w-3.5 h-3.5 text-pink-400" />} label="Heart Rate" value={latestRecord.vitals.heartRate.toString()} unit="bpm" />
+                  )}
+                  {latestRecord.vitals.temperature && (
+                    <VitalChip icon={<Thermometer className="w-3.5 h-3.5 text-orange-400" />} label="Temp" value={latestRecord.vitals.temperature.toString()} unit="°F" />
+                  )}
+                  {latestRecord.vitals.oxygenSaturation && (
+                    <VitalChip icon={<Wind className="w-3.5 h-3.5 text-cyan-400" />} label="O₂ Sat" value={latestRecord.vitals.oxygenSaturation.toString()} unit="%" normal={latestRecord.vitals.oxygenSaturation >= 95} />
+                  )}
+                  {latestRecord.vitals.weight && (
+                    <VitalChip icon={<Weight className="w-3.5 h-3.5 text-indigo-400" />} label="Weight" value={latestRecord.vitals.weight.toString()} unit="kg" />
+                  )}
+                  {latestRecord.vitals.height && (
+                    <VitalChip icon={<User className="w-3.5 h-3.5 text-violet-400" />} label="Height" value={latestRecord.vitals.height.toString()} unit="cm" />
+                  )}
+                  {latestRecord.vitals.bmi && (
+                    <VitalChip icon={<Activity className="w-3.5 h-3.5 text-teal-400" />} label="BMI" value={latestRecord.vitals.bmi.toString()} unit="" normal={latestRecord.vitals.bmi < 30} />
+                  )}
                 </div>
               </div>
             )}
           </div>
-
-          {/* Latest Vitals Strip */}
-          {latestRecord?.vitals && (
-            <div className="mt-6 pt-6 border-t border-white/10">
-              <p className="text-xs text-white/40 mb-3 flex items-center gap-1.5">
-                <Activity className="w-3.5 h-3.5" />
-                Latest Vitals — {latestRecord.date}
-              </p>
-              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
-                {latestRecord.vitals.bloodPressure && (
-                  <VitalChip icon={<Heart className="w-3.5 h-3.5 text-red-400" />} label="BP" value={latestRecord.vitals.bloodPressure} unit="mmHg" />
-                )}
-                {latestRecord.vitals.heartRate && (
-                  <VitalChip icon={<Activity className="w-3.5 h-3.5 text-pink-400" />} label="Heart Rate" value={latestRecord.vitals.heartRate.toString()} unit="bpm" />
-                )}
-                {latestRecord.vitals.temperature && (
-                  <VitalChip icon={<Thermometer className="w-3.5 h-3.5 text-orange-400" />} label="Temp" value={latestRecord.vitals.temperature.toString()} unit="°F" />
-                )}
-                {latestRecord.vitals.oxygenSaturation && (
-                  <VitalChip icon={<Wind className="w-3.5 h-3.5 text-cyan-400" />} label="O₂ Sat" value={latestRecord.vitals.oxygenSaturation.toString()} unit="%" normal={latestRecord.vitals.oxygenSaturation >= 95} />
-                )}
-                {latestRecord.vitals.weight && (
-                  <VitalChip icon={<Weight className="w-3.5 h-3.5 text-indigo-400" />} label="Weight" value={latestRecord.vitals.weight.toString()} unit="kg" />
-                )}
-                {latestRecord.vitals.height && (
-                  <VitalChip icon={<User className="w-3.5 h-3.5 text-violet-400" />} label="Height" value={latestRecord.vitals.height.toString()} unit="cm" />
-                )}
-                {latestRecord.vitals.bmi && (
-                  <VitalChip icon={<Activity className="w-3.5 h-3.5 text-teal-400" />} label="BMI" value={latestRecord.vitals.bmi.toString()} unit="" normal={latestRecord.vitals.bmi < 30} />
-                )}
-              </div>
-            </div>
-          )}
         </div>
-      </div>
+      )}
 
-      {/* Tab Navigation + Quick Actions */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-      <div className="flex overflow-x-auto gap-1 p-1 bg-white/5 rounded-2xl border border-white/10 hide-scrollbar">
-        {TABS.map(tab => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            className={`
-              flex items-center gap-2 px-5 py-2.5 rounded-xl whitespace-nowrap transition-all font-medium text-sm flex-shrink-0
-              ${activeTab === tab.id
-                ? 'bg-gradient-to-r from-indigo-500 to-violet-500 text-white shadow-lg'
-                : 'text-white/60 hover:text-white hover:bg-white/10'
-              }
-            `}
-          >
-            {tab.icon}
-            {tab.label}
-            {tab.id === 'labs' && criticalLabs.length > 0 && (
-              <span className="w-4 h-4 rounded-full bg-red-600 text-white text-xs flex items-center justify-center ml-1">
-                {criticalLabs.length}
-              </span>
-            )}
-            {tab.id === 'history' && (
-              <span className="w-5 h-5 rounded-full bg-white/20 text-white text-xs flex items-center justify-center ml-1">
-                {medicalRecords.length}
-              </span>
-            )}
-          </button>
-        ))}
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <GlassButton variant="primary" size="sm" onClick={() => navigate(`/patients/${patient.id}/records/new`)}>
-          <FileText className="w-4 h-4 mr-1.5" /> Add Record
-        </GlassButton>
-        <GlassButton variant="ghost" size="sm" onClick={() => navigate(`/appointments/new?patient=${patient.id}`)}>
-          <CalendarPlus className="w-4 h-4 mr-1.5" /> New Appointment
-        </GlassButton>
-        <GlassButton variant="ghost" size="sm" onClick={() => navigate(`/patients/${patient.id}/edit`)}>
-          <Pencil className="w-4 h-4 mr-1.5" /> Edit
-        </GlassButton>
-      </div>
-      </div>
-
-      {/* Tab Content */}
+      {activeTab==='timeline' && <Patient360 key={patient.id} patient={patient}/>}
       {activeTab === 'overview' && (
         <OverviewTab
           patient={patient}
@@ -367,17 +334,13 @@ export const PatientDetail: React.FC = () => {
               <h3 className="text-xl font-semibold text-white">Medical History</h3>
               <p className="text-white/50 text-sm">{medicalRecords.length} visits recorded</p>
             </div>
-            <GlassButton variant="primary" size="sm" onClick={() => navigate(`/patients/${patient.id}/records/new`)}>
-              <Plus className="w-4 h-4 mr-1.5" />
-              Add Record
-            </GlassButton>
           </div>
           <MedicalTimeline records={medicalRecords} />
         </div>
       )}
 
       {activeTab === 'labs' && (
-        <LabResultsTab allLabResults={allLabResults} />
+        <LabResultsTab key={patient.id} allLabResults={allLabResults} />
       )}
 
       {activeTab === 'appointments' && (
@@ -599,18 +562,18 @@ const OverviewTab: React.FC<{
             </GlassCard>
           )}
 
-          {/* Current Medications */}
+          {/* Medications at last visit */}
           <GlassCard>
             <h3 className="font-semibold text-white mb-4 flex items-center gap-2">
               <Pill className="w-4 h-4 text-emerald-400" />
-              <span>Current Medications</span>
+              <span>Medications at last visit</span>
               <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 text-xs ml-auto">{uniqueMeds.length}</span>
             </h3>
             <div className="space-y-2">
               {uniqueMeds.length === 0 ? (
-                <p className="text-white/40 text-sm">No active medications</p>
+                <p className="text-white/40 text-sm">No medications recorded at this visit</p>
               ) : (
-                uniqueMeds.slice(0, 6).map((med, i) => (
+                uniqueMeds.map((med, i) => (
                   <div key={i} className="flex items-center gap-2.5 p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20">
                     <div className="w-2 h-2 rounded-full bg-emerald-500 flex-shrink-0" />
                     <span className="text-sm text-white/80">{med}</span>
@@ -727,6 +690,7 @@ const LabResultsTab: React.FC<{
 
   return (
     <div className="space-y-4">
+      <LabTrends results={allLabResults} />
       {/* Filter Buttons */}
       <div className="flex flex-wrap gap-2">
         {(['All', 'Critical', 'Abnormal', 'Normal'] as const).map(f => (

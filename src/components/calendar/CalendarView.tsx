@@ -3,9 +3,10 @@ import React, { useState, useMemo } from 'react';
 import {
   ChevronLeft, ChevronRight, Clock, Video, Phone, UserRound,
   Calendar, Stethoscope, FileText, Edit, CheckCircle, XCircle,
-  AlertCircle, TrendingUp
+  TrendingUp
 } from 'lucide-react';
 import { GlassCard } from '../ui/GlassCard';
+import { MiniStat } from '../ui/StatCard';
 import { GlassBadge } from '../ui/GlassBadge';
 import type { Appointment } from '../../types';
 import { toDateKey, todayKey } from '../../utils/date';
@@ -14,7 +15,7 @@ import { usePatients } from '../../context/PatientsContext';
 
 interface CalendarViewProps {
   appointments: Appointment[];
-  onSelectAppointment: (appointment: Appointment) => void;
+  onSelectAppointment?: (appointment: Appointment) => void;
   onDateSelect: (date: string) => void;
 }
 
@@ -44,6 +45,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   const [selectedDate, setSelectedDate] = useState<string | null>(() => toDateKey());
   const [selectedApt, setSelectedApt] = useState<Appointment | null>(null);
 
+  const [filter, setFilter] = useState<'all' | 'scheduled' | 'completed' | 'missed'>('all');
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth();
 
@@ -83,14 +85,25 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
   const today = todayKey();
 
-  const getDateApts = (date: string) => appointments.filter(a => a.date === date);
+  const byDate = useMemo(() => {
+    const map = new Map<string, Appointment[]>();
+    for (const apt of appointments) {
+      if (filter === 'scheduled' && apt.status !== 'Scheduled') continue;
+      if (filter === 'completed' && apt.status !== 'Completed') continue;
+      if (filter === 'missed' && apt.status !== 'Cancelled' && apt.status !== 'No-Show') continue;
+      const list = map.get(apt.date) ?? [];
+      list.push(apt);
+      map.set(apt.date, list);
+    }
+    for (const list of map.values()) list.sort((a, b) => a.time.localeCompare(b.time));
+    return map;
+  }, [appointments, filter]);
+  const getDateApts = (date: string) => byDate.get(date) ?? [];
 
   const navigateMonth = (dir: 'prev' | 'next') => {
-    setCurrentDate(prev => {
-      const d = new Date(prev);
-      d.setMonth(prev.getMonth() + (dir === 'next' ? 1 : -1));
-      return d;
-    });
+    const target = new Date(year, month + (dir === 'next' ? 1 : -1), 1);
+    setCurrentDate(target);
+    handleDateClick(toDateKey(target));
   };
 
   const handleDateClick = (fullDate: string) => {
@@ -113,19 +126,16 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
 
       {/* ── Month Stats Bar ─────────────────────────────────────────────────── */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        {[
-          { label: 'Total This Month', value: monthApts.length, icon: <Calendar className="w-4 h-4" />, color: 'text-white', bg: 'bg-white/10', border: 'border-white/15' },
-          { label: 'Scheduled',        value: scheduled,        icon: <TrendingUp className="w-4 h-4" />, color: 'text-indigo-300',  bg: 'bg-indigo-500/15',  border: 'border-indigo-500/30' },
-          { label: 'Completed',        value: completed,        icon: <CheckCircle className="w-4 h-4" />, color: 'text-emerald-300', bg: 'bg-emerald-500/15', border: 'border-emerald-500/30' },
-          { label: 'Cancelled / NS',   value: cancelled + noShow, icon: <XCircle className="w-4 h-4" />, color: 'text-red-300',     bg: 'bg-red-500/15',     border: 'border-red-500/30' },
-        ].map(s => (
-          <div key={s.label} className={`flex items-center gap-3 p-4 rounded-2xl border ${s.bg} ${s.border}`}>
-            <div className={`${s.color} flex-shrink-0`}>{s.icon}</div>
-            <div>
-              <div className={`text-2xl font-bold ${s.color}`}>{s.value}</div>
-              <div className="text-xs text-white/50">{s.label}</div>
-            </div>
-          </div>
+        {([
+          ['all', 'Month total', monthApts.length, Calendar, 'text-primary-light', 'bg-primary/10'],
+          ['scheduled', 'Scheduled', scheduled, TrendingUp, 'text-indigo-400', 'bg-indigo-500/10'],
+          ['completed', 'Completed', completed, CheckCircle, 'text-emerald-400', 'bg-emerald-500/10'],
+          ['missed', 'Cancelled / no-show', cancelled + noShow, XCircle, 'text-red-400', 'bg-red-500/10'],
+        ] as const).map(([key, label, value, icon, tint, ring]) => (
+          <button key={key} type="button" aria-pressed={filter === key} className="rounded-2xl focus-ring text-left"
+            onClick={() => { setFilter(filter === key ? 'all' : key); setSelectedApt(null); }}>
+            <MiniStat icon={icon} label={label} value={value} tint={tint} ring={ring} />
+          </button>
         ))}
       </div>
 
@@ -135,10 +145,10 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
         {/* Calendar */}
         <div className="flex-1 min-w-0 space-y-3">
           {/* Navigation */}
-          <div className="flex items-center justify-between">
-            <h2 className="text-xl font-bold text-white">{monthName}</h2>
+          <div className="flex flex-wrap items-center justify-between gap-1">
+            <h2 className="text-base sm:text-xl font-bold text-app">{monthName}</h2>
             <div className="flex gap-1">
-              <button onClick={() => navigateMonth('prev')} className="p-2 hover:bg-white/10 rounded-xl transition-colors">
+              <button aria-label="Previous month" onClick={() => navigateMonth('prev')} className="p-2 hover:bg-white/10 rounded-xl transition-colors">
                 <ChevronLeft className="w-5 h-5 text-white" />
               </button>
               <button
@@ -147,7 +157,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
               >
                 Today
               </button>
-              <button onClick={() => navigateMonth('next')} className="p-2 hover:bg-white/10 rounded-xl transition-colors">
+              <button aria-label="Next month" onClick={() => navigateMonth('next')} className="p-2 hover:bg-white/10 rounded-xl transition-colors">
                 <ChevronRight className="w-5 h-5 text-white" />
               </button>
             </div>
@@ -175,55 +185,39 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                     key={idx}
                     onClick={() => handleDateClick(day.fullDate)}
                     className={`
-                      min-h-[110px] p-2 border-r border-b border-white/5 cursor-pointer
+                      min-h-[66px] sm:min-h-[112px] p-1 sm:p-1.5 border-r border-b border-line cursor-pointer
                       transition-all duration-150
-                      ${isWeekend && !isOther ? 'bg-white/[0.02]' : ''}
+                      ${isWeekend && !isOther && !isSelected ? 'bg-[var(--surface-2)]' : ''}
                       ${isToday   ? 'bg-indigo-500/10' : ''}
-                      ${isSelected ? 'bg-white/[0.08] ring-inset ring-2 ring-indigo-500/70' : 'hover:bg-white/[0.05]'}
+                      ${isSelected ? 'bg-primary/10 ring-inset ring-2 ring-primary' : 'hover:bg-primary/5'}
                     `}
                   >
                     {/* Date number — only this dims outside the month; the visits don't */}
-                    <div className={`
-                      w-7 h-7 flex items-center justify-center rounded-full text-sm font-semibold mb-1.5
+                    <button type="button" aria-pressed={isSelected}
+                      aria-label={`${day.fullDate}, ${apts.length} visits`} className={`
+                      focus-ring mx-auto sm:mx-0 w-7 h-7 flex items-center justify-center rounded-full text-sm font-semibold mb-1.5
                       ${isToday ? 'bg-indigo-500 text-white shadow-lg shadow-indigo-500/40' : isOther ? 'text-white/40' : 'text-white/80'}
                     `}>
                       {day.date}
-                    </div>
+                    </button>
 
-                    {/* Appointment pills */}
-                    <div className="space-y-1">
-                      {apts.slice(0, 2).map((apt, i) => {
+                    {apts.length > 0 && (
+                      <div className="sm:hidden mx-auto w-fit px-1.5 rounded-md text-xs font-semibold bg-primary/10 text-primary-light">{apts.length}</div>
+                    )}
+                    <div className="hidden sm:block space-y-1">
+                      {apts.slice(0, 2).map(apt => {
                         const sc = APPOINTMENT_STATUS[apt.status];
                         return (
-                          <div
-                            key={i}
-                            onClick={e => handleAptClick(e, apt)}
-                            className={`
-                              group/pill flex items-center gap-1 px-1.5 py-1 rounded-lg border
-                              cursor-pointer hover:brightness-125 transition-all
-                              ${sc.bg} ${sc.border}
-                            `}
-                          >
-                            <div className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${sc.dot}`} />
-                            <span className={`text-[10px] font-medium truncate leading-none ${sc.text}`}>
-                              {apt.time} {apt.patientName.split(' ')[0]}
-                            </span>
-                            <span className={`ml-auto flex-shrink-0 ${TYPE_COLOR[apt.type]}`}>
-                              {TYPE_ICON[apt.type]}
-                            </span>
-                          </div>
+                          <button type="button" key={apt.id} onClick={e => handleAptClick(e, apt)}
+                            title={`${apt.time} · ${apt.patientName} · ${apt.status}`}
+                            aria-label={`${apt.time} · ${apt.patientName} · ${apt.status}`}
+                            className={`focus-ring w-full flex items-center justify-center gap-1 py-0.5 rounded-md border hover:brightness-95 ${sc.bg} ${sc.border}`}>
+                            <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${sc.dot}`} />
+                            <span className={`text-xs tabular-nums font-semibold ${sc.text}`}>{apt.time}</span>
+                          </button>
                         );
                       })}
-                      {apts.length === 2 && (
-                        // show 3rd inline if exactly 3
-                        null
-                      )}
-                      {apts.length > 2 && (
-                        <div className="flex items-center gap-1 px-1.5">
-                          <AlertCircle className="w-3 h-3 text-white/30" />
-                          <span className="text-[10px] text-white/40">+{apts.length - 2} more</span>
-                        </div>
-                      )}
+                      {apts.length > 2 && <p className="text-xs text-center text-app-muted">+{apts.length - 2} more</p>}
                     </div>
                   </div>
                 );
@@ -250,11 +244,11 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
         </div>
 
         {/* ── Right Side Panel ──────────────────────────────────────────────── */}
-        <div className="xl:w-80 flex-shrink-0 space-y-4">
+        <div className="xl:w-[34%] flex-shrink-0 min-w-0 space-y-4">
 
           {/* Selected Date Detail */}
           {selectedDate ? (
-            <GlassCard className="space-y-4">
+            <GlassCard padding="sm" className="space-y-4">
               <div className="flex items-center gap-2 pb-3 border-b border-white/10">
                 <Calendar className="w-4 h-4 text-indigo-400" />
                 <div>
@@ -263,21 +257,19 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                   </p>
                   <p className="text-xs text-white/40">{selectedDateApts.length} appointment{selectedDateApts.length !== 1 ? 's' : ''}</p>
                 </div>
-                <Link to={`/appointments/new?date=${selectedDate}`} className="ml-auto text-xs font-semibold text-primary-light hover:underline focus-ring rounded">
+                {onSelectAppointment && <Link to={`/appointments/new?date=${selectedDate}`} className="ml-auto shrink-0 text-xs font-semibold text-primary-light hover:underline focus-ring rounded">
                   Book this day
-                </Link>
+                </Link>}
               </div>
 
               {selectedDateApts.length === 0 ? (
                 <div className="text-center py-6">
                   <Calendar className="w-10 h-10 text-white/10 mx-auto mb-2" />
-                  <p className="text-sm text-white/30">No appointments</p>
+                  <p className="text-sm text-white/30">{filter === 'all' ? 'No appointments' : 'No matching visits on this day'}</p>
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {selectedDateApts
-                    .sort((a, b) => a.time.localeCompare(b.time))
-                    .map(apt => {
+                  {selectedDateApts.map(apt => {
                       const sc = APPOINTMENT_STATUS[apt.status];
                       const patient = patients.find(p => p.id === apt.patientId);
                       const isActive = selectedApt?.id === apt.id;
@@ -287,11 +279,11 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                           onClick={() => setSelectedApt(isActive ? null : apt)}
                           className={`
                             rounded-2xl border cursor-pointer transition-all duration-200
-                            ${isActive ? `${sc.bg} ${sc.border}` : 'bg-white/5 border-white/10 hover:bg-white/8'}
+                            ${isActive ? `${sc.bg} ${sc.border}` : 'border-line hover:bg-[var(--surface-2)]'}
                           `}
                         >
                           {/* Summary row */}
-                          <div className="flex items-center gap-3 p-3">
+                          <div className="flex items-center gap-2 p-2.5">
                             {patient?.avatar ? (
                               <img src={patient.avatar} alt={apt.patientName} className="w-9 h-9 rounded-xl border border-white/10 flex-shrink-0 object-cover" />
                             ) : (
@@ -300,8 +292,8 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                               </div>
                             )}
                             <div className="flex-1 min-w-0">
-                              <p className="text-sm font-semibold text-white truncate">{apt.patientName}</p>
-                              <div className="flex items-center gap-1.5 mt-0.5">
+                              <button type="button" aria-expanded={isActive} className="focus-ring text-left text-sm font-semibold text-app break-words">{apt.patientName}</button>
+                              <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
                                 <Clock className="w-3 h-3 text-white/30" />
                                 <span className="text-xs text-white/50">{apt.time}</span>
                                 <span className={`flex items-center gap-0.5 text-xs whitespace-nowrap ${TYPE_COLOR[apt.type]}`}>
@@ -336,14 +328,14 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                                   <span>{patient.bloodGroup}</span>
                                 </div>
                               )}
-                              <div className="flex gap-2 pt-1">
+                              {onSelectAppointment && !apt.slotId && <div className="flex gap-2 pt-1">
                                 <button
                                   onClick={e => { e.stopPropagation(); onSelectAppointment(apt); }}
                                   className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 text-xs font-medium transition-colors border border-indigo-500/30"
                                 >
                                   <Edit className="w-3 h-3" /> Edit
                                 </button>
-                              </div>
+                              </div>}
                             </div>
                           )}
                         </div>

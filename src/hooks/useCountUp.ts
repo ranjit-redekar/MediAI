@@ -9,13 +9,11 @@ export function useCountUp(target: number, duration = 1100): number {
   const frame = useRef<number>(0);
   const startTs = useRef<number>(0);
 
-  useEffect(() => {
-    const reduce = typeof window !== 'undefined'
+  const reduce = typeof window !== 'undefined'
       && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (reduce || target === 0) {
-      setValue(target);
-      return;
-    }
+  useEffect(() => {
+    if (reduce || target === 0 || duration <= 0) return;
+    startTs.current = 0;
 
     const tick = (ts: number) => {
       if (!startTs.current) startTs.current = ts;
@@ -32,10 +30,9 @@ export function useCountUp(target: number, duration = 1100): number {
 
     frame.current = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame.current);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [target]);
+  }, [target, duration, reduce]);
 
-  return value;
+  return reduce || target === 0 || duration <= 0 ? target : value;
 }
 
 /** Formats a count-up value, preserving an optional prefix/suffix and decimals. */

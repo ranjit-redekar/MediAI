@@ -1,4 +1,4 @@
-# MediAI — AI-Powered Hospital Admin (UI Preview)
+# MediAI — AI-Powered Hospital Admin (Preview)
 
 MediAI is a React + TypeScript command center for hospital operations: dashboards, patient and
 doctor workspaces, scheduling, billing, pharmacy, laboratory, and an AI intelligence layer that
@@ -8,15 +8,14 @@ surfaces risk before it becomes an incident.
 
 ## ⚠️ About this repository
 
-**This is a UI-only preview build.** Every screen runs on local mock data from `src/data` — there is
-no backend, no database, and no authentication behind it yet. Actions such as booking a visit or
-approving an AI draft update local state, but they do not persist. Refreshing the browser resets everything.
-
-The backend integration is a separate phase that begins once this UI is signed off.
+**Use synthetic data only.** This preview includes an in-memory clinical demo
+and an optional Supabase backend shared by the web and mobile apps. The connected
+workflows still need clinical, privacy and deployment validation. Free-text notes
+and requests sent for AI drafting can contain identifying information.
 
 ### 📩 Requesting the complete application
 
-**This repository contains the UI layer only. For the complete application — full source, backend
+**For the complete application — full source, backend
 services, API integration, deployment setup, and licensing — please contact me directly.**
 
 > **Contact:** Ranjit Redekar · [ranjitredekar8@gmail.com](mailto:ranjitredekar8@gmail.com)
@@ -45,7 +44,7 @@ rota, holds a slot, fills in the details, and puts one button in front of you:
 
 Everything else in the product falls out of that one decision:
 
-1. **Every AI output is executable.** Recommendations are pre-filled actions, not bullet points.
+1. **Review before execution.** Structured drafts support specific actions. Free-text suggestions stay advisory.
    The approval queue counts the manual minutes each one removes, because that — not how much the
    system can tell you — is the measure of whether it works.
 2. **One queue, not an inbox *and* a to-do list.** An alert you cannot act on is not worth a
@@ -111,6 +110,47 @@ Three details worth calling out:
   console with most items hidden still reads like an admin console.
 
 Switch roles from the account menu without signing out, which makes the differences easy to demo.
+
+## Web operations
+
+Use synthetic data throughout. The default demo keeps records and notification read state in memory. Dashboard layout and alert thresholds are device preferences. The new screens are in the web app, including its small-screen layout.
+
+- Use **Customize** on the dashboard to hide and reorder widgets by dragging or using arrow buttons. Open **Command center** for the current worklists, stock watch, requests and recent administrator audit history.
+- Open the bell to read or swipe away unread indicators. **Automate alerts** sets a queue threshold and expiry window for eligible roles. Reading a group never approves or changes its underlying tasks.
+- **Analytics** compares the selected period with the preceding period of equal length. Select a day to open its records and follow a row to **Patient 360°**.
+- **Patient queue** orders urgent visits first and then by arrival time. Wait estimates assume a single queue and the selected minutes per person. Scan an in-person booking QR with a keyboard scanner into the search box on the visit date. The code is a booking lookup only. Verify identity before check-in.
+- **Bed management** groups labels such as `North / 101` by ward. Administrators and nurses can create beds, assign a patient and release a bed for cleaning. The demo has 16 sample beds. Connected hospitals start empty.
+- Portal change requests stay open until staff review them. Closing a request leaves the booking untouched. A trusted operator can provision a time-limited, read-only family schedule after verifying authorization. The service-only `family_access` table requires a workspace, caregiver account UUID, dependent patient UUID and expiry timestamp. Delete the grant to revoke future reads.
+- The privacy button hides the display. Use sign-out before leaving the device. Connected web sessions warn after 14 idle minutes and initiate sign-out at 15 minutes. This browser timer does not set a server session lifetime. Reconnect before editing offline records.
+
+### Connected setup and verification
+
+Apply migrations through `20261216090000_operations.sql` in order. Only `workspace_updates` (workspace ID and counter) needs Realtime publication. Clinical changes trigger role-scoped reads. A visible tab polls every minute as a fallback and on reconnect, with refresh deferred during form editing. The portal uses polling. The administrator audit panel shows the latest 100 recorded events.
+
+Deploy the optional `shift-report` function with the configured Anthropic API key and an accessible `REPORT_MODEL`. Generating a draft sends the displayed numeric counters under fixed labels. Review the output against those counters. The server caps report reservations at 30 per hospital per hour. The demo shows a local briefing. No external delivery is performed.
+
+Run `node tests/operations.check.mjs` and `node tests/screens.check.mjs` with demo settings. Run `supabase/tests/operations.sql` only in an isolated migrated test database. The SQL fixtures roll back. The existing local Edge Function stub suite also exercises shift reports.
+
+## MediAI Copilot
+
+Open the floating **Copilot** button in the staff web app. Try “Show my appointments
+today”, then “What about tomorrow?” and “Completed”. On a patient profile, eligible
+roles can view recent recorded visits. The assistant links back to the source screens.
+
+The browser matches English questions to supported reports using local rules and
+example similarity. It reads the current workspace snapshot. It cannot answer arbitrary
+questions, give clinical advice or approve work. Refresh connected records before
+relying on a time-sensitive count. The last eight turns stay in memory and are
+cleared on close, navigation or a session change.
+
+**Prepare a booking** opens a form for review in demo mode. In connected mode,
+eligible staff can explicitly submit a separate scheduling request to the existing
+`draft-actions` AI service. This produces a draft for review in Approvals. The
+conversation itself is not submitted. Use synthetic data only.
+
+Dictation is optional in supporting browsers. The browser may send audio to its speech service. Use generic commands only. For authorized roles, the local document tool ranks up to four verbatim excerpts from pasted text or a plain text file up to 32 KB. It can omit context and does not interpret clinical findings.
+
+Run `node tests/copilot.check.mjs` for role and report checks.
 
 ## Key Features
 
@@ -206,14 +246,12 @@ Shared primitives live in `src/components/ui`:
 
 ### Prerequisites
 
-- Node.js **18.18+** (required by Vite 8)
-- One package manager — a `package-lock.json` and `bun.lock` are both present, so pick one and
-  stay with it.
+- Node.js **22.12+** and npm. Both apps have their own npm lockfile.
 
 ### Installation & Scripts
 
 ```sh
-npm install          # install dependencies (or pnpm install / bun install)
+npm ci               # install locked dependencies
 npm run dev          # start the Vite dev server with HMR
 npm run build        # type-check + production build
 npm run preview      # preview the built app locally
@@ -271,11 +309,11 @@ paths behave exactly as they will in production:
 npm run build && npm run preview   # → http://localhost:4173/MediAI/
 ```
 
-## Demo vs production
+## Demo vs connected mode
 
 The same build runs in two modes, chosen by environment variables:
 
-| | Demo (default) | Production |
+| | Demo (default) | Connected |
 | --- | --- | --- |
 | Trigger | `VITE_SUPABASE_*` unset | `VITE_SUPABASE_URL` + `VITE_SUPABASE_PUBLISHABLE_KEY` set |
 | Sign-in | Role picker, demo credentials | Supabase Auth (email + password) |
@@ -284,9 +322,42 @@ The same build runs in two modes, chosen by environment variables:
 | AI drafts | Built from mock insights | `draft-actions` Edge Function (Claude Opus 5.5) → `ai_actions` table |
 | Approvals | In memory | `decide_action()` — the database checks the signer's role (medication: doctors only), decides only pending drafts, lets only the decider undo within 10 minutes, and appends to `ai_action_log` |
 | Removing access | — | `remove_member()` — admins only, never themselves |
-| Clinical data | Mock | Still mock, with a notice on every screen saying so — migrated module by module. Until then the patient summary for drafting is sent by the browser |
+| Clinical data | Mock | Workspace data via `clinical_snapshot` and `save_clinical`. Drafting reads the stored patient summary. |
 
-Run production mode locally (needs Docker):
+### Patient accounts in connected mode
+
+Apply the patient identity migration before signing in as a patient. Provisioning
+is a trusted backend operation. After verifying the account and patient identity,
+create a `workspace_members` row with role `patient`, create or select the hospital's
+`patients` row, and insert the matching `workspace_id`, Auth `user_id` and
+`patient_id` into `patient_accounts` in one transaction. Staff invitations do
+not create patient links. Removing membership removes the link but preserves the
+patient record. Sign in again after linking to refresh the profile.
+
+Connected portals display the linked profile or a message to contact the clinic.
+Linked patients can see their appointments, bills and released lab results.
+
+### Connected appointment bookings
+
+Follow the rollout order below. Set each workspace's `time_zone` (default UTC) and
+provision `appointment_slots` through a trusted backend using a workspace ID,
+the same doctor ID used by the manual calendar, doctor name, specialty and a `starts_at` timestamp with offset.
+Slots start on the hour or half hour in hospital time. Close a slot by setting
+`available` to false. Provision a new slot for a changed time.
+
+In web Appointments, an administrator, doctor or assistant doctor can select a
+hospital patient and describe a scheduling preference. The model receives the
+request and the next 100 available slots. The server resolves the returned slot
+ID and saves a pending draft. A suggestion does not reserve the slot. Staff
+review the exact time in Approvals. A conflict leaves the draft pending.
+Undo by the original approver within ten minutes cancels a future booking and
+returns the draft to pending. The staff web app listens for workspace changes and polls as a fallback.
+
+Connected bookings appear in the hospital calendar and mobile Today view.
+Manual appointments share the same calendar. Scheduling checks for both doctor
+and patient conflicts. General patient-summary drafts exclude bookings and referrals.
+
+### Run connected mode locally (needs Docker)
 
 ```sh
 npx supabase start                        # local Postgres + Auth, applies supabase/migrations
@@ -317,15 +388,36 @@ booking) without any backend, and runs in CI before every deploy.
 Secrets (Supabase secret key, Stripe, Claude) never go in the frontend or this repo — they live in
 Supabase project secrets and are read by Edge Functions only.
 
-## Mock Data & Wiring Up a Backend
+## Connected rollout and workflow limits
 
-- `src/data/index.ts` aggregates every mock table (`patients`, `doctors`, `appointments`, `bills`,
-  `medicines`, `labTests`, AI insights) into a single `db` object.
-- Feature pages read `db` once and hold mutations in React context (`PatientsContext`,
-  `DoctorsContext`, `AppointmentsContext`, `JourneyContext`, `LabContext`, `PharmacyContext`).
-- To connect a real service layer, replace the `db` imports inside those context providers with API
-  calls or React Query hooks. Page components consume the contexts, not the mock data directly, so
-  they should need few or no changes.
+The [EHR synchronization design](docs/ehr-sync.md) covers planned CareConnect
+integration. The current connected mode uses Supabase only.
+
+1. Apply all migrations in timestamp order through
+   `20261216080000_clinical_writes.sql` in a development project.
+2. Configure the AI secret and deploy the matching `draft-actions` function before
+   updating either client. Set the hospital time zone, assign staff roles and
+   provision patient links and appointment slots as described above.
+3. Use synthetic profiles to validate role permissions, approvals, undo and
+   concurrent edits before considering any wider rollout.
+
+The shared clinical store batches related edits. A conflicting write rolls back
+the batch and reloads server data. The web app refreshes in the background outside editing forms.
+Clinical edits in demo mode last only for the current session.
+
+- Lab approvals create same-day orders from the shared catalogue. Collection
+  prevents order undo. Results need clinician review before release.
+- Completed visits produce record and invoice drafts. Doctors sign prescriptions
+  on transfer to pharmacy. Approving a medication suggestion alone cannot prescribe.
+- Dispensing consumes one stock unit per medicine line. Invoices use consultation
+  fees, dispensed items and an assumed 8% tax. Payment status is recorded locally
+  in the hospital database. No payment processor is connected.
+- Reorders are internal requests. No supplier orders or outreach emails are sent.
+
+GitHub Actions runs web lint, safety checks and build, mobile lint and type
+checking, and local Supabase tenancy and drafting checks using a model stub.
+Pages deployment on main depends on all three jobs. Deploy the database and
+Edge Function separately.
 
 ---
 

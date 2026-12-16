@@ -1,6 +1,7 @@
 import type { AccessRole, RoleId } from '../types/access';
 import type { AIAction } from '../types/aiActions';
 import { avatarFor } from '../utils/avatar';
+import { DEMO_WORKSPACE } from './workspace';
 
 /**
  * Every nav id the admin sidebar knows about. Roles opt in to a subset — the
@@ -8,7 +9,7 @@ import { avatarFor } from '../utils/avatar';
  * that belong to their job.
  */
 export const ALL_NAV_IDS = [
-  'dashboard', 'patients', 'doctors', 'appointments', 'journey',
+  'analytics', 'queue', 'beds', 'command', 'dashboard', 'patients', 'doctors', 'appointments', 'journey',
   'staff', 'billing', 'pharmacy', 'laboratory', 'settings',
 ] as const;
 
@@ -25,7 +26,7 @@ export const ACCESS_ROLES: AccessRole[] = [
     actionKinds: ['appointment', 'referral', 'lab', 'outreach', 'education', 'billing'],
     accent: { text: 'text-indigo-300', bg: 'bg-indigo-500/15', ring: 'ring-indigo-500/40' },
     credentials: { username: 'admin@mediai.com', password: 'Admin@123' },
-    demoUser: { name: 'Rohan Desai', email: 'admin@mediai.com', avatar: avatarFor('Rohan Desai') },
+    demoUser: { name: DEMO_WORKSPACE.adminName, email: 'admin@mediai.com', avatar: avatarFor(DEMO_WORKSPACE.adminName) },
   },
   {
     id: 'doctor',
@@ -33,8 +34,8 @@ export const ACCESS_ROLES: AccessRole[] = [
     persona: 'Attending physician — rounds, consults, and prescribing authority.',
     shell: 'admin',
     home: '/',
-    navIds: ['dashboard', 'patients', 'appointments', 'journey', 'laboratory', 'settings'],
-    routes: ['/', '/patients', '/appointments', '/journey', '/approvals', '/laboratory', '/settings'],
+    navIds: ['dashboard', 'patients', 'appointments', 'journey', 'laboratory', 'analytics', 'queue', 'beds', 'command', 'settings'],
+    routes: ['/', '/patients', '/appointments', '/journey', '/approvals', '/laboratory', '/analytics', '/queue', '/beds', '/command', '/settings'],
     // The only role that may sign off medication drafts.
     actionKinds: ['appointment', 'referral', 'lab', 'medication', 'monitoring', 'outreach', 'education', 'record'],
     accent: { text: 'text-sky-300', bg: 'bg-sky-500/15', ring: 'ring-sky-500/40' },
@@ -48,8 +49,8 @@ export const ACCESS_ROLES: AccessRole[] = [
     persona: 'Resident — full clinical view, but prescribing goes to a supervising doctor.',
     shell: 'admin',
     home: '/',
-    navIds: ['dashboard', 'patients', 'appointments', 'journey', 'laboratory', 'settings'],
-    routes: ['/', '/patients', '/appointments', '/journey', '/approvals', '/laboratory', '/settings'],
+    navIds: ['dashboard', 'patients', 'appointments', 'journey', 'laboratory', 'analytics', 'queue', 'beds', 'command', 'settings'],
+    routes: ['/', '/patients', '/appointments', '/journey', '/approvals', '/laboratory', '/analytics', '/queue', '/beds', '/command', '/settings'],
     // Deliberately excludes 'medication' — drafts route to the attending instead.
     actionKinds: ['appointment', 'referral', 'lab', 'monitoring', 'outreach', 'education', 'record'],
     accent: { text: 'text-cyan-300', bg: 'bg-cyan-500/15', ring: 'ring-cyan-500/40' },
@@ -63,8 +64,8 @@ export const ACCESS_ROLES: AccessRole[] = [
     persona: 'Ward nursing — observations, care plans, and patient prep.',
     shell: 'admin',
     home: '/',
-    navIds: ['dashboard', 'patients', 'appointments', 'journey', 'laboratory', 'settings'],
-    routes: ['/', '/patients', '/appointments', '/journey', '/approvals', '/laboratory', '/settings'],
+    navIds: ['dashboard', 'patients', 'appointments', 'journey', 'laboratory', 'analytics', 'queue', 'beds', 'command', 'settings'],
+    routes: ['/', '/patients', '/appointments', '/journey', '/approvals', '/laboratory', '/analytics', '/queue', '/beds', '/command', '/settings'],
     // Monitoring changes are a clinician decision; nurses see them, the ward doctor signs.
     actionKinds: ['outreach', 'education', 'appointment'],
     accent: { text: 'text-rose-300', bg: 'bg-rose-500/15', ring: 'ring-rose-500/40' },
@@ -78,8 +79,8 @@ export const ACCESS_ROLES: AccessRole[] = [
     shell: 'admin',
     home: '/pharmacy',
     // Today is where prescriptions reach the store, so dispensing happens there.
-    navIds: ['dashboard', 'journey', 'pharmacy', 'patients', 'settings'],
-    routes: ['/', '/journey', '/pharmacy', '/patients', '/approvals', '/settings'],
+    navIds: ['dashboard', 'journey', 'pharmacy', 'patients', 'command', 'settings'],
+    routes: ['/', '/journey', '/pharmacy', '/patients', '/approvals', '/command', '/settings'],
     // Stock work only: pharmacists dispense what a prescriber signed; they never sign the order itself.
     actionKinds: ['stock'],
     accent: { text: 'text-violet-300', bg: 'bg-violet-500/15', ring: 'ring-violet-500/40' },
@@ -92,8 +93,8 @@ export const ACCESS_ROLES: AccessRole[] = [
     persona: 'Runs the lab queue — collections, processing, and result release.',
     shell: 'admin',
     home: '/laboratory',
-    navIds: ['dashboard', 'laboratory', 'patients', 'settings'],
-    routes: ['/', '/laboratory', '/patients', '/approvals', '/settings'],
+    navIds: ['dashboard', 'laboratory', 'patients', 'analytics', 'command', 'settings'],
+    routes: ['/', '/laboratory', '/patients', '/approvals', '/analytics', '/command', '/settings'],
     actionKinds: ['lab'],
     accent: { text: 'text-teal-300', bg: 'bg-teal-500/15', ring: 'ring-teal-500/40' },
     credentials: { username: 'lab@mediai.com', password: 'Lab@123' },
@@ -106,8 +107,8 @@ export const ACCESS_ROLES: AccessRole[] = [
     shell: 'admin',
     home: '/appointments',
     // Reception checks patients in, so the Today board is theirs too.
-    navIds: ['dashboard', 'journey', 'appointments', 'patients', 'billing', 'settings'],
-    routes: ['/', '/journey', '/appointments', '/patients', '/billing', '/approvals', '/settings'],
+    navIds: ['dashboard', 'journey', 'appointments', 'patients', 'billing', 'analytics', 'queue', 'command', 'settings'],
+    routes: ['/', '/journey', '/appointments', '/patients', '/billing', '/approvals', '/analytics', '/queue', '/command', '/settings'],
     actionKinds: ['appointment', 'referral', 'outreach', 'billing'],
     accent: { text: 'text-amber-300', bg: 'bg-amber-500/15', ring: 'ring-amber-500/40' },
     credentials: { username: 'reception@mediai.com', password: 'Front@123' },
@@ -128,9 +129,6 @@ export const ACCESS_ROLES: AccessRole[] = [
   },
 ];
 
-/** The patient record the portal is signed in as. ponytail: one demo patient until patients get accounts. */
-export const PORTAL_PATIENT_ID = 'P001';
-
 /**
  * Roles that may ask the AI to (re)draft a patient's work. Re-drafting
  * supersedes pending clinical drafts, so desk roles can't. Mirrors DRAFTERS in
@@ -140,6 +138,9 @@ export const DRAFT_ROLES = new Set<RoleId>(['admin', 'doctor', 'assistant-doctor
 
 /** Roles with clinical authority to sign medication and monitoring drafts. */
 const CLINICAL_SIGNERS = new Set<RoleId>(['doctor', 'assistant-doctor']);
+
+export const canReleaseLab = (role: AccessRole): boolean =>
+  role.actionKinds.includes('record') && CLINICAL_SIGNERS.has(role.id);
 
 /**
  * Whether this role may approve this draft. The clinician check backstops the

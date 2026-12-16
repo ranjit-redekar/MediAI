@@ -1,3 +1,4 @@
+import { useClinicalStore } from '../context/clinical';
 import React, { useDeferredValue, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertCircle, ChevronDown, ChevronLeft, ChevronRight, Clock, FlaskConical, PhoneCall, Syringe, TestTube2, Timer } from 'lucide-react';
@@ -54,6 +55,7 @@ export const Laboratory: React.FC = () => {
   const { tests, collect, enterResults, markCalled } = useLab();
   const { getPatient } = usePatients();
   const { role } = useSession();
+  const store = useClinicalStore();
   const { toast } = useToast();
   const [search, setSearch] = useState('');
   const query = useDeferredValue(search.trim().toLowerCase());
@@ -117,8 +119,9 @@ export const Laboratory: React.FC = () => {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
+        department="laboratory"
         title="Laboratory"
         subtitle={`${counts.worklist} open orders today · ${counts.overdue} past turnaround target`}
       />
@@ -142,8 +145,9 @@ export const Laboratory: React.FC = () => {
                 <p className="text-xs text-app-muted">Call {t.doctorName} · ordered {t.priority === 'STAT' ? 'STAT' : 'routine'} · {t.id}</p>
               </div>
               {canCall ? (
-                <GlassButton size="sm" variant="danger" onClick={() => {
+                <GlassButton size="sm" variant="danger" onClick={async () => {
                   markCalled(t.id, role.demoUser.name);
+                  if (!await store.flush()) return;
                   toast('Critical call logged', { description: `${t.doctorName} informed about ${t.patientName}'s ${t.testName}.`, variant: 'success' });
                 }}>
                   <PhoneCall className="w-3.5 h-3.5" /> Mark called
@@ -162,22 +166,22 @@ export const Laboratory: React.FC = () => {
           ['running', 'In progress', counts.running, TestTube2, 'text-cyan-400', 'bg-cyan-500/15'],
           ['overdue', 'Past target', counts.overdue, Timer, 'text-red-400', 'bg-red-500/15'],
           ['results', 'Results today', counts.results, FlaskConical, 'text-emerald-400', 'bg-emerald-500/15'],
-        ] as const).map(([v, label, value, icon, tint, ring], i) => (
-          <button key={v} onClick={() => go(v)} className="text-left rounded-2xl focus-ring" aria-pressed={view === v}>
-            <MiniStat icon={icon} label={label} value={value} tint={tint} ring={ring} index={i} />
+        ] as const).map(([v, label, value, icon, tint, ring]) => (
+          <button key={v} onClick={() => go(view === v ? 'worklist' : v)} className="text-left rounded-2xl focus-ring" aria-pressed={view === v}>
+            <MiniStat icon={icon} label={label} value={value} tint={tint} ring={ring} />
           </button>
         ))}
       </div>
 
       <GlassCard padding="none" hover={false}>
-        <div className="p-4 flex flex-col gap-3 lg:flex-row lg:items-center border-b border-[var(--border)]">
-          <SearchInput width="lg" placeholder="Search patient, test, or order ID…" value={search}
+        <div className="p-4 flex flex-wrap gap-3 items-center border-b border-[var(--border)]">
+          <SearchInput width="md" placeholder="Patient, test or order ID" value={search}
             onChange={e => { setSearch(e.target.value); setPage(0); }} aria-label="Search lab orders" />
-          <div className="lg:w-52">
+          <div className="w-full sm:w-48">
             <GlassSelect aria-label="Filter by section" value={category} onChange={e => { setCategory(e.target.value); setPage(0); }}
               options={[{ value: '', label: 'All sections' }, ...categories.map(c => ({ value: c, label: c }))]} />
           </div>
-          <FilterTabs tabs={tabs} value={tabs.some(t => t.value === view) ? view : ''} onChange={v => go(v as View)} label="Lab view" className="lg:ml-auto" />
+          <FilterTabs tabs={tabs} value={tabs.some(t => t.value === view) ? view : ''} onChange={v => go(v as View)} label="Lab view" className="2xl:ml-auto" />
         </div>
 
         {rows.length === 0 ? (
@@ -213,7 +217,7 @@ export const Laboratory: React.FC = () => {
                         <tr className={cn('hover:bg-[var(--surface-2)] transition-colors', flagged === 2 && 'bg-red-500/[0.05]')}>
                           <td className="px-4 py-2.5">
                             <p className="font-medium text-app flex items-center gap-2">
-                              {t.priority === 'STAT' && <span className="rounded px-1.5 py-0.5 text-[10px] font-bold bg-red-600 text-white">STAT</span>}
+                              {t.priority === 'STAT' && <span className="rounded px-1.5 py-0.5 text-xs font-bold bg-red-600 text-white">STAT</span>}
                               {t.testName}
                             </p>
                             <p className="text-xs text-app-subtle">{t.category} · {t.id} · {t.doctorName}</p>
@@ -297,9 +301,10 @@ export const Laboratory: React.FC = () => {
         test={entering}
         remaining={nextUp.length}
         onClose={() => setEntering(null)}
-        onSave={(values, advance) => {
+        onSave={async (values, advance) => {
           if (!entering) return;
           enterResults(entering.id, values);
+          if (!await store.flush()) return;
           const def = testDefinition(entering.testName)!;
           const critical = def.params.some(p => flagValue(p, values[p.name]) === 'Critical');
           toast(critical ? 'Critical value — call it through now' : 'Results entered', {
