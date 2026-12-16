@@ -1,3 +1,4 @@
+import { publicAppUrl } from '../lib/publicApp';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ACCESS_ROLES, getRole, canAccess } from '../data/accessRoles';
 import { DEMO_WORKSPACE, readWorkspace, trialEndDate, writeWorkspace } from '../data/workspace';
@@ -194,7 +195,7 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
       email: input.email,
       password: input.password,
       options: {
-        emailRedirectTo: `${window.location.origin}${import.meta.env.BASE_URL}`,
+        emailRedirectTo: publicAppUrl(),
         data: {
           full_name: input.fullName,
           workspace_name: input.workspaceName,
@@ -215,7 +216,7 @@ export const SessionProvider: React.FC<{ children: React.ReactNode }> = ({ child
       email: email.trim(),
       password,
       options: {
-        emailRedirectTo: `${window.location.origin}${import.meta.env.BASE_URL}`,
+        emailRedirectTo: publicAppUrl(),
         data: { full_name: fullName.trim() },
       },
     });

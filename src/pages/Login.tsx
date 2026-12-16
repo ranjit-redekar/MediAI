@@ -30,6 +30,11 @@ const ROLE_ICONS: Record<RoleId, LucideIcon> = {
 export const Login: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  React.useEffect(() => {
+    if (import.meta.env.MODE === 'desktop' && location.search === '?desktop-smoke') {
+      console.info('MediAI login mounted');
+    }
+  }, [location.search]);
   const { isDark, toggleTheme } = useTheme();
   const { role, roles, signInAs, signIn, isDemo } = useSession();
   const { toast } = useToast();

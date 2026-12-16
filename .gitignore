@@ -23,3 +23,8 @@ dist-ssr
 *.sln
 *.sw?
 .env
+
+# Electron renderer and distributables
+desktop/app/renderer/
+desktop/build/
+desktop/release/

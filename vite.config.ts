@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import { copyFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -28,9 +28,19 @@ function githubPagesSpaFallback() {
 }
 
 // https://vite.dev/config/
-export default defineConfig(({ command, isPreview }) => ({
-  // Dev server stays at the root. The build and `vite preview` both use the
-  // sub-path, so preview exercises the same URLs GitHub Pages will serve.
-  base: command === 'build' || isPreview ? base : '/',
-  plugins: [react(), githubPagesSpaFallback()],
-}))
+export default defineConfig(({ command, isPreview, mode }) => {
+  if (mode === 'desktop') {
+    const env = loadEnv(mode, process.cwd(), 'VITE_')
+    if (env.VITE_SUPABASE_URL && env.VITE_SUPABASE_PUBLISHABLE_KEY) {
+      const site = URL.parse(env.VITE_PUBLIC_APP_URL || '')
+      if (!site || site.protocol !== 'https:' || site.username || site.password || site.hash || site.search) {
+        throw new Error('Set VITE_PUBLIC_APP_URL to the public HTTPS site for invitations and account recovery.')
+      }
+    }
+    return { base: '/', build: { outDir: 'desktop/app/renderer' }, plugins: [react()] }
+  }
+  return {
+    base: command === 'build' || isPreview ? base : '/',
+    plugins: [react(), githubPagesSpaFallback()],
+  }
+})

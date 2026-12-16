@@ -7,7 +7,12 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "desktop:setup": "npm ci --prefix desktop",
+    "desktop:build": "tsc -b && vite build --mode desktop && node desktop/icon.mjs",
+    "desktop:start": "npm run desktop:build && npm --prefix desktop start",
+    "desktop:package": "npm run desktop:build && node desktop/package.mjs",
+    "desktop:test": "node --test desktop/navigation.test.cjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.117.2",

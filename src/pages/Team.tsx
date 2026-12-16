@@ -1,3 +1,4 @@
+import { publicAppUrl } from '../lib/publicApp';
 import React, { useState } from 'react';
 import { Mail, Send, X, Users, UserMinus } from 'lucide-react';
 import { GlassCard } from '../components/ui/GlassCard';
@@ -14,7 +15,7 @@ import { getRole } from '../data/accessRoles';
 import { INVITABLE_ROLES, getPlan } from '../data/workspace';
 import type { Invite } from '../data/workspace';
 
-const JOIN_URL = `${window.location.origin}${import.meta.env.BASE_URL}join`;
+const JOIN_URL = `${publicAppUrl()}join`;
 
 /**
  * Who can sign in to this hospital, and who has been invited. Inviting is how

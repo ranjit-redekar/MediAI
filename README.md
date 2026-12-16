@@ -9,7 +9,7 @@ surfaces risk before it becomes an incident.
 ## ⚠️ About this repository
 
 **Use synthetic data only.** This preview includes an in-memory clinical demo
-and an optional Supabase backend shared by the web and mobile apps. The connected
+and an optional Supabase backend shared by the web, mobile and desktop apps. The connected
 workflows still need clinical, privacy and deployment validation. Free-text notes
 and requests sent for AI drafting can contain identifying information.
 
@@ -257,7 +257,7 @@ Shared primitives live in `src/components/ui`:
 
 ### Prerequisites
 
-- Node.js **22.12+** and npm. Both apps have their own npm lockfile.
+- Node.js **22.12+** and npm. Web, mobile and desktop each have an npm lockfile.
 
 ### Installation & Scripts
 
@@ -278,6 +278,30 @@ loads on demand, which keeps it off the login screen entirely.
 | --- | --- |
 | Single bundle | ~291 kB |
 | Code-split | ~96 kB |
+
+## Desktop preview
+
+MediAI Desktop bundles the React workspace in Electron. It runs without a local web server.
+Use Node.js 24 and run these commands from the repository root after `npm ci`.
+
+```sh
+npm run desktop:setup
+npm run desktop:start
+npm run desktop:test
+npm run desktop:package
+```
+
+The package appears under `desktop/release/` for the build machine's OS and CPU.
+Open MediAI.app on macOS, MediAI.exe on Windows or the MediAI executable on Linux.
+Keep the Windows and Linux package directories intact. The manual **Desktop previews**
+GitHub Actions workflow builds all three platforms. These are development previews
+without automatic updates or production signing. Mac builds use an ad hoc signature.
+
+Desktop keeps its own session and preferences. Use synthetic data only. For a connected
+build, set the same Supabase values as the web app and set `VITE_PUBLIC_APP_URL` in
+`.env.desktop.local` to your deployed HTTPS web app including its base path.
+Allow the site, join page and account recovery URLs in Supabase Auth. Email links
+open the web app. Sign in separately on desktop after verifying your account.
 
 ## Deploying to GitHub Pages
 

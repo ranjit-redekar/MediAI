@@ -1,3 +1,4 @@
+import { publicAppUrl } from '../lib/publicApp';
 import React, { useState } from 'react';
 import { Brain, Mail, Sparkles, Moon, Sun, ArrowLeft, CheckCircle } from 'lucide-react';
 import { GlassCard } from '../components/ui/GlassCard';
@@ -21,7 +22,7 @@ export const ForgotPassword: React.FC = () => {
     if (!supabase) return;
     setLoading(true);
     const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-      redirectTo: `${window.location.origin}${import.meta.env.BASE_URL}settings?tab=security`,
+      redirectTo: `${publicAppUrl()}settings?tab=security`,
     });
     setLoading(false);
     setError(error?.message ?? null);
