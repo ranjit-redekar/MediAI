@@ -21,12 +21,11 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
-
           cache: npm
       - run: npm ci
       - run: npm run lint
@@ -44,7 +43,7 @@ jobs:
       - name: Build
         run: npm run build
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main'
         with:
           path: dist
@@ -52,8 +51,8 @@ jobs:
   mobile:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -70,8 +69,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -84,7 +83,18 @@ jobs:
         run: |
           printf '%s\n' 'ANTHROPIC_API_KEY=stub' 'ANTHROPIC_BASE_URL=http://host.docker.internal:54499' > "$RUNNER_TEMP/draft.env"
           npx supabase functions serve --env-file "$RUNNER_TEMP/draft.env" > "$RUNNER_TEMP/edge.log" 2>&1 &
-          curl --retry 30 --retry-delay 2 --retry-connrefused --retry-all-errors --fail -X OPTIONS http://127.0.0.1:54421/functions/v1/draft-actions
+          # The gateway can return 502 while the edge runtime restarts.
+          url=http://127.0.0.1:54421/functions/v1/draft-actions
+          for attempt in {1..30}; do
+            if curl -fs --max-time 5 -o /dev/null -X OPTIONS "$url"; then
+              break
+            fi
+            if [ "$attempt" = 30 ]; then
+              echo "::error::Draft function did not become ready"
+              exit 1
+            fi
+            sleep 2
+          done
           node supabase/tests/draft-actions.check.mjs
       - if: always()
         run: npx supabase stop --no-backup
@@ -101,6 +111,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

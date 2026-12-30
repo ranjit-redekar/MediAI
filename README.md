@@ -292,7 +292,7 @@ Shared primitives live in `src/components/ui`:
 
 ### Prerequisites
 
-- Node.js **22.12+** and npm. Web, mobile and desktop each have an npm lockfile.
+- Node.js **22.24.0** (CI) or **24** and npm. Web, mobile and desktop each have an npm lockfile.
 
 ### Installation & Scripts
 

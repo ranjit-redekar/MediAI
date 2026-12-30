@@ -20,8 +20,9 @@
     "react-native-web": "^0.21.4"
   },
   "devDependencies": {
+    "@eslint/compat": "^2.1.1",
     "@types/react": "~19.3.0",
-    "eslint": "^9.39.5",
+    "eslint": "^10.17.0",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -32,5 +33,11 @@
     "typecheck": "tsc --noEmit",
     "lint": "expo lint"
   },
-  "private": true
+  "private": true,
+  "overrides": {
+    "xcode": {
+      "uuid": "^11.1.1"
+    },
+    "eslint": "$eslint"
+  }
 }
