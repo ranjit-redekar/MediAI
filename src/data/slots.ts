@@ -32,6 +32,10 @@ export function nextFreeSlot(
   appointments: Appointment[],
   now: Date = new Date(),
 ): { date: string; time: string } | null {
+  return freeSlots(doctor, appointments, now).next().value ?? null;
+}
+
+export function* freeSlots(doctor: Doctor, appointments: Appointment[], now: Date) {
   const taken = new Set(
     appointments
       .filter(a => a.doctorId === doctor.id && a.status === 'Scheduled')
@@ -47,8 +51,7 @@ export function nextFreeSlot(
     if (!hours) continue;
     for (let t = toMinutes(hours.startTime); t + SLOT_MINUTES <= toMinutes(hours.endTime); t += SLOT_MINUTES) {
       if (offset === 0 && t <= nowMinutes) continue;
-      if (!taken.has(`${date} ${toClock(t)}`)) return { date, time: toClock(t) };
+      if (!taken.has(`${date} ${toClock(t)}`)) yield { date, time: toClock(t) };
     }
   }
-  return null;
 }

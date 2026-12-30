@@ -1,3 +1,5 @@
+import { callbackId } from '../lib/demoVisit';
+import { describe } from '../lib/portalBooking';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useCountUp } from '../hooks/useCountUp';
@@ -28,7 +30,7 @@ function Counter({ value }: { value: number }) {
 }
 export default function Command() {
   const { role, can, isDemo } = useSession();
-  const { beds, requests, request, error, audit, busy } = useOperations();
+  const { beds, requests, request, applyDemo, error, audit, busy } = useOperations();
   const { appointments } = useAppointments();
   const { pending } = useAIActions();
   const { visits } = useJourney();
@@ -111,6 +113,15 @@ export default function Command() {
             Confirm changes with the patient and update the booking before closing the request.
           </p>
           {requests.map((r) => {
+            if (isDemo && r.booking === callbackId)
+              return (
+                <div className="ops-row flex-wrap" key={r.booking}>
+                  <span>Receptionist callback · {r.patient} · Simulation only</span>
+                  <button className="ops-pill" disabled={busy} onClick={() => request(r.booking, 'Reviewed')}>
+                    Complete demo callback
+                  </button>
+                </div>
+              );
             const a = appointments.find((x) => x.id === r.booking);
             return (
               <div className="ops-row flex-wrap" key={r.booking}>
@@ -119,8 +130,21 @@ export default function Command() {
                     a && !a.slotId ? '/appointments/' + encodeURIComponent(a.id) + '/edit' : '/appointments'
                   }
                 >
-                  {r.request} · {a?.patientName ?? r.booking} · {a?.date} {a?.time} ↗
+                  {r.request} · {a?.patientName ?? r.booking} ·{' '}
+                  {r.original ? describe(r.original) : a?.date + ' ' + a?.time} ↗
                 </Link>
+                {isDemo && r.original && (
+                  <>
+                    {r.replacement && (
+                      <span>
+                        Requested · {describe(r.replacement)} · {r.replacement.doctorName}
+                      </span>
+                    )}
+                    <button className="ops-pill" disabled={busy} onClick={() => applyDemo(r.booking)}>
+                      {r.replacement ? 'Apply new time' : 'Confirm cancellation'}
+                    </button>
+                  </>
+                )}
                 <button className="ops-pill" disabled={busy} onClick={() => request(r.booking, 'Reviewed')}>
                   Close request
                 </button>

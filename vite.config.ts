@@ -1,4 +1,5 @@
 import { defineConfig, loadEnv } from 'vite'
+import { elevenLabsDemo, demoEnabled } from './server/elevenLabsDemo'
 import react from '@vitejs/plugin-react'
 import { copyFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -39,8 +40,12 @@ export default defineConfig(({ command, isPreview, mode }) => {
     }
     return { base: '/', build: { outDir: 'desktop/app/renderer' }, plugins: [react()] }
   }
+  const env = loadEnv(mode, process.cwd(), ['ELEVENLABS_', 'VITE_SUPABASE_'])
+  const ready = command === 'serve' && !isPreview && mode === 'development' &&
+    demoEnabled(env)
   return {
+    define: { 'import.meta.env.ELEVENLABS_DEMO_READY': JSON.stringify(ready) },
     base: command === 'build' || isPreview ? base : '/',
-    plugins: [react(), githubPagesSpaFallback()],
+    plugins: [react(), githubPagesSpaFallback(), ...(ready ? [elevenLabsDemo(env)] : [])],
   }
 })

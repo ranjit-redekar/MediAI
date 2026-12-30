@@ -1,3 +1,4 @@
+import { useOperations } from '../../context/operations';
 import { GettingStarted } from '../setup/GettingStarted';
 import React, { useState } from 'react';
 import { Navigate, Outlet, useNavigate } from 'react-router-dom';
@@ -16,9 +17,13 @@ import { cn } from '../../utils/cn';
 export const PortalLayout: React.FC = () => {
   const { role, roles, signInAs, signOut, isDemo } = useSession();
   const { isDark, toggleTheme } = useTheme();
-  const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
-  if (role.shell !== 'patient') return <Navigate to={role.home} replace />;
+  const navigate = useNavigate();
+  const { requests } = useOperations();
+  if (role.shell !== 'patient') {
+    const review = isDemo && role.id === 'receptionist' && requests.length > 0;
+    return <Navigate to={review ? '/command' : role.home} replace />;
+  }
 
   return (
     <div className="min-h-screen flex flex-col" style={{ background: 'var(--app-bg)' }}>
@@ -76,10 +81,10 @@ export const PortalLayout: React.FC = () => {
                     Switch demo role
                   </p>
                   <div className="grid grid-cols-2 gap-1 px-1.5 pb-1.5">
-                    {roles.filter(r => r.id !== 'patient').slice(0, 6).map(r => (
+                    {roles.filter(r => r.id !== 'patient').map(r => (
                       <button
                         key={r.id}
-                        onClick={() => { setMenuOpen(false); signInAs(r.id); navigate(r.home); }}
+                        onClick={() => { setMenuOpen(false); signInAs(r.id); }}
                         className="text-left text-xs font-medium rounded-lg px-2 py-1.5 text-app-muted hover:text-app hover:bg-[var(--surface-2)] transition-colors focus-ring truncate"
                       >
                         {r.name}

@@ -120,7 +120,7 @@ Hospital administrators manage both switches in **Settings → Connections**. Th
 - **Built-in EHR** defaults to on. Turning it off blocks new chart entries and signed visit filing. Existing history remains readable. Visit operations, lab reviews, scheduling and billing continue. Pending chart filing drafts are hidden until re-enabled.
 - **External EHR** defaults to off. Turn it on and save to select multiple [CareConnect profiles](docs/ehr-sync.md). Optionally set a fixed HTTPS sign-in URL to show an external link on staff patient profiles. The link opens without a referrer, credentials or patient parameters. This does not implement single sign-on, FHIR synchronization or data import.
 
-Apply migrations through `20261217010000_careconnect_catalog.sql` for connected use. Connected settings are hospital-wide, versioned and audited. Missing configuration access disables filing in the web app until settings can load. Demo settings use browser storage and are cleared at demo logout. Use synthetic data only.
+Apply migrations through `20261217020000_portal_booking.sql` for connected use. Connected settings are hospital-wide, versioned and audited. Missing configuration access disables filing in the web app until settings can load. Demo settings use browser storage and are cleared at demo logout. Use synthetic data only.
 
 ## Web operations
 
@@ -134,9 +134,44 @@ Use synthetic data throughout. The default demo keeps records and notification r
 - Portal change requests stay open until staff review them. Closing a request leaves the booking untouched. A trusted operator can provision a time-limited, read-only family schedule after verifying authorization. The service-only `family_access` table requires a workspace, caregiver account UUID, dependent patient UUID and expiry timestamp. Delete the grant to revoke future reads.
 - The privacy button hides the display. Use sign-out before leaving the device. Connected web sessions warn after 14 idle minutes and initiate sign-out at 15 minutes. This browser timer does not set a server session lifetime. Reconnect before editing offline records.
 
+### English ElevenLabs demo
+
+Use fictional details only, in a private space. ElevenLabs receives live microphone audio, including anything said nearby. The demo cannot redact speech before transmission. API usage may incur charges.
+
+1. Follow the [private agent setup](docs/elevenlabs-agent.md) to configure the English prompt and three client tools. Set `ELEVENLABS_DEMO=1`, `ELEVENLABS_API_KEY` and `ELEVENLABS_AGENT_ID` in the ignored `.env.local`. Leave both Supabase variables empty. Never prefix these credentials with `VITE_`.
+2. Restart `npm run dev` and open the printed localhost URL. Select **Patient → Find a time → Check availability → English → Talk with ElevenLabs**. Read the disclosure, check the box, then select **Start call** and allow the microphone.
+3. Try “Can I see a cardiologist tomorrow afternoon?” Change the day, ask for more options or pick one. Choosing an option ends the call and opens a separate review. **Confirm request** saves a simulated request in memory. No appointment is reserved.
+4. Use **Mute** or **End call** as needed. Closing the dialog, hiding the tab or reaching five minutes also closes the client session. Disable the demo by removing the opt-in flag and restarting the server.
+
+The local Vite middleware obtains a [WebRTC token](https://elevenlabs.io/docs/eleven-agents/api-reference/conversations/get-webrtc-token) for the configured agent. ElevenLabs voice is excluded from production builds and unavailable with Supabase. Keep the development server local. See the [privacy review](docs/patient-voice-privacy.md) before any deployment.
+
+Run `node tests/elevenLabsBooking.check.mjs` for simulated HTTP, SDK lifecycle and tool checks. For a browser simulation run `node tests/elevenLabsDemo.mjs` and follow the same steps on the printed localhost URL. The fixture substitutes a local SDK stub and blocks microphone and camera access. Check the three cardiology slots, try **Mute** and **Unmute**, then **Simulate option two**. Confirm that the second visit opens for review. Stop the test server with Ctrl+C.
+
+### Synthetic visit changes and receptionist handoff
+
+In **Patient → Find a time**, choose **Reschedule**, **Cancel visit** or **Receptionist**. You can also use English speech or text after **Check availability**. Try “Move my appointment”, “Cancel my visit” or “Speak to reception”. ElevenLabs ends the call before showing existing visits. Pick a visit on screen and review any change. Rescheduling offers available times with the same doctor. Receptionist handoff queues a simulated callback without placing a call.
+
+After confirming, select **Done → Switch to demo reception**. In **Command center**, apply the new time, confirm cancellation or complete the simulated callback. Closing a request alone leaves the appointment unchanged. The queue and appointment edits live in memory and reset on refresh or sign-out. Use the account menu to switch roles in the same tab.
+
+Run `node tests/demoVisit.check.mjs` to check eligibility and conflicting changes.
+
+### Browser speech and text booking
+
+In the synthetic demo, sign in as Patient, then open **Find a time → Check availability**. Choose English, Hindi or Marathi and tap the microphone for each turn. Try “Cardiology tomorrow”, “कल हृदय रोग विशेषज्ञ” or “उद्या हृदयरोग तज्ज्ञ”. Follow up with “option two”, “दूसरा विकल्प” or “दुसरा पर्याय”. Review the clinic time and tap **Confirm request**. Typing and buttons work without a microphone. The assistant recognizes a limited set of scheduling phrases. Voice recognition and playback depend on browser and device language support. Clinic names, specialties and some controls remain in English.
+
+In English, try “Cardiology Friday after two” and choose AM or PM. Follow up with “Actually, Monday morning” to keep cardiology selected. “After” and “before” exclude the stated time. “From” and “by” include it. Weekdays refer to the closest occurrence, including today. “Next” skips today if it is the named day. When the window is unavailable, **Other times** clears the day and time while keeping the practitioner or specialty. **All times** clears every preference.
+
+Use synthetic data only. Browser speech services may process audio and spoken replies remotely. MediAI sends the selected slot to Supabase without a transcript or recording. The browser speech demo uses scheduling rules and needs no AI API key. New booking requests last only while the portal is mounted.
+
+Connected accounts use text and buttons only. The appointment assistant disables both browser speech recognition and synthesis because their processing destinations are outside the booking service’s control. Keep all modes synthetic until the [patient voice deployment review](docs/patient-voice-privacy.md) is complete.
+
+Connected mode requires the portal booking migration, a linked patient account and hospital-provided appointment slots. Search covers the next 100 eligible slots across specialties. Requests appear in Approvals. A pending request does not reserve the slot. Staff approval rechecks availability and creates the in-person visit.
+
+Run `node tests/portalBooking.check.mjs` for search checks and `node tests/bookingSpeech.check.mjs` for multilingual commands and simulated speech events. Run `supabase/tests/portal_booking.sql` on a disposable migrated database to check permissions, conflicts, duplicate submission and approval.
+
 ### Connected setup and verification
 
-Apply migrations through `20261216090000_operations.sql` in order. Only `workspace_updates` (workspace ID and counter) needs Realtime publication. Clinical changes trigger role-scoped reads. A visible tab polls every minute as a fallback and on reconnect, with refresh deferred during form editing. The portal uses polling. The administrator audit panel shows the latest 100 recorded events.
+Apply migrations through `20261217020000_portal_booking.sql` in order. Only `workspace_updates` (workspace ID and counter) needs Realtime publication. Clinical changes trigger role-scoped reads. A visible tab polls every minute as a fallback and on reconnect, with refresh deferred during form editing. The portal uses polling. The administrator audit panel shows the latest 100 recorded events.
 
 Deploy the optional `shift-report` function with the configured Anthropic API key and an accessible `REPORT_MODEL`. Generating a draft sends the displayed numeric counters under fixed labels. Review the output against those counters. The server caps report reservations at 30 per hospital per hour. The demo shows a local briefing. No external delivery is performed.
 
@@ -268,6 +303,18 @@ npm run build        # type-check + production build
 npm run preview      # preview the built app locally
 npm run lint         # run ESLint
 ```
+
+### Check dependencies before pushing
+
+Run `./.githooks/pre-push --check` to validate the web and mobile lockfiles in
+your working tree. To enable automatic checks in a clone with the default Git
+hooks directory, run `cp -n .githooks/pre-push .git/hooks/pre-push`. If you already
+use a pre-push hook, integrate the check into it instead.
+
+Each branch push checks the outgoing commit with a Linux x64 dry run of
+`npm ci` using Node 22.24.0 and npm 10.9.9. The first run may download these
+tools. The check uses temporary copies and leaves installed dependencies alone.
+When changing dependencies, commit the manifest and lockfile together.
 
 ### Performance
 

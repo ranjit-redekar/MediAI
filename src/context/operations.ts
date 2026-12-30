@@ -1,3 +1,5 @@
+import type { Appointment } from '../types';
+import type { Slot } from '../lib/portalBooking';
 import { createContext, useContext } from 'react';
 export type Bed = {
   label: string;
@@ -5,7 +7,13 @@ export type Bed = {
   status: 'Available' | 'Occupied' | 'Cleaning' | 'Maintenance';
   patient?: string | null;
 };
-export type RequestRow = { booking: string; request: string; patient: string };
+export type RequestRow = {
+  booking: string;
+  request: string;
+  patient: string;
+  original?: Pick<Appointment, 'doctorId' | 'date' | 'time' | 'type'>;
+  replacement?: Slot;
+};
 export type Activity = { entity: string; key: string; actor: string; operation: string; occurred_at: string };
 export type Operations = {
   beds: Bed[];
@@ -22,6 +30,8 @@ export const OperationsContext = createContext<
       error: string;
       busy: boolean;
       change: (bed: Bed, status: Bed['status'], person?: string) => Promise<boolean>;
+      submitDemo: (visit?: Appointment, replacement?: Slot) => Promise<boolean>;
+      applyDemo: (booking: string) => Promise<boolean>;
       request: (booking: string, choice: string) => Promise<boolean>;
     })
   | null

@@ -1,0 +1,42 @@
+#!/bin/sh
+# Check the exact dependency files going to GitHub, without touching node_modules.
+set -eu
+scratch=$(mktemp -d)
+trap 'rm -r "$scratch"' EXIT
+trap 'exit 1' HUP INT TERM
+
+check_locks() {
+  revision=$1
+  for project in root mobile; do
+    dir="$scratch/$project"
+    mkdir -p "$dir"
+    for file in package.json package-lock.json; do
+      path=$project/$file
+      if [ "$project" = root ]; then path=$file; fi
+      if [ "$revision" = working ]; then
+        cp "$path" "$dir/$file"
+      else
+        git show "$revision:$path" > "$dir/$file"
+      fi
+    done
+    echo "Checking $project lockfile ($revision)"
+    if ! (cd "$dir" && npx --yes --prefer-offline -p node@22.24.0 -p npm@10.9.9 \
+      npm ci --dry-run --ignore-scripts --no-audit --no-fund --os=linux --cpu=x64 >/dev/null) </dev/null; then
+      echo "Install check failed in $project. If the lockfile is out of sync, run this in that directory" >&2
+      echo "  npx --yes -p node@22.24.0 -p npm@10.9.9 npm install --package-lock-only --ignore-scripts" >&2
+      echo "Review and commit package.json and package-lock.json together." >&2
+      exit 1
+    fi
+  done
+}
+
+if [ "${1-}" = --check ]; then
+  check_locks working
+  exit 0
+fi
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  case "$remote_ref" in refs/heads/*) ;; *) continue ;; esac
+  [ "$local_ref" = "(delete)" ] && continue
+  check_locks "$local_sha"
+done

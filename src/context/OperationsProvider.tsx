@@ -1,3 +1,9 @@
+import { useJourney } from './JourneyContext';
+import { useAppointments } from './AppointmentsContext';
+import { useDoctors } from './DoctorsContext';
+import { callbackId, demoChange, visitRequest } from '../lib/demoVisit';
+import type { Appointment } from '../types';
+import type { Slot } from '../lib/portalBooking';
 import { useState, useEffect, type ReactNode } from 'react';
 import { useLiveRecords } from '../hooks/useLiveRecords';
 import { useClinicalStore, useClinicalState } from './clinical';
@@ -8,11 +14,14 @@ const empty: Operations = { beds: [], requests: [], audit: [], family: [] };
 function sample() {
   return {
     ...empty,
-    beds: Array.from({ length: 16 }, (_, i): Bed => ({
-      label: (i < 8 ? 'North' : 'South') + ' / ' + (101 + (i % 8)),
-      version: 1,
-      status: i === 6 ? 'Cleaning' : i === 12 ? 'Maintenance' : 'Available',
-    })),
+    beds: Array.from(
+      { length: 16 },
+      (_, i): Bed => ({
+        label: (i < 8 ? 'North' : 'South') + ' / ' + (101 + (i % 8)),
+        version: 1,
+        status: i === 6 ? 'Cleaning' : i === 12 ? 'Maintenance' : 'Available',
+      }),
+    ),
   };
 }
 export function OperationsProvider({ children }: { children: ReactNode }) {
@@ -92,6 +101,41 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
       status,
     );
   }
+  const { appointments, updateAppointment } = useAppointments();
+  const { visits } = useJourney();
+  const { doctors } = useDoctors();
+  async function submitDemo(visit?: Appointment, replacement?: Slot) {
+    if (!isDemo || supabase || role.id !== 'patient' || busy) return false;
+    const row = visit
+      ? visitRequest(visit, replacement)
+      : { booking: callbackId, request: 'Receptionist callback', patient: 'P001' };
+    if (
+      visit
+        ? !demoChange(row, doctors, appointments, data.requests, visits)
+        : data.requests.some((r) => r.booking === callbackId)
+    )
+      return false;
+    return save(
+      'visit_request',
+      {},
+      { ...data, requests: [...data.requests, row] },
+      'request',
+      row.booking,
+      row.request,
+    );
+  }
+  async function applyDemo(booking: string) {
+    if (!isDemo || supabase || !['admin', 'receptionist'].includes(role.id) || busy) return false;
+    const row = data.requests.find((r) => r.booking === booking);
+    const requests = data.requests.filter((r) => r.booking !== booking);
+    const change = row && demoChange(row, doctors, appointments, requests, visits);
+    if (!change) {
+      warn('The visit or availability changed. Check the schedule before closing this request.');
+      return false;
+    }
+    updateAppointment(booking, change);
+    return save('visit_request', {}, { ...data, requests }, 'request', booking, 'Applied ' + row.request);
+  }
   function request(booking: string, choice: string) {
     const requests =
       choice === 'Reviewed'
@@ -107,7 +151,7 @@ export function OperationsProvider({ children }: { children: ReactNode }) {
     );
   }
   return (
-    <OperationsContext.Provider value={{ ...data, busy, error, change, request }}>
+    <OperationsContext.Provider value={{ ...data, busy, error, change, request, submitDemo, applyDemo }}>
       {children}
     </OperationsContext.Provider>
   );

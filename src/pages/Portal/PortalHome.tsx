@@ -1,3 +1,4 @@
+import { BookingAssistant } from './BookingAssistant';
 import { useSearchParams } from 'react-router-dom';
 import { VisitTools } from './VisitTools';
 import { todayKey } from '../../utils/date';
@@ -96,10 +97,11 @@ function PatientRecords() {
           <EmptyState
             icon={CalendarDays}
             title="No upcoming appointments"
-            description="To book a visit, call the clinic. It will appear here once it's booked."
+            description="Confirmed visits will appear here."
           />
         </GlassCard>
       )}
+      {patient && <BookingAssistant key={patient.id} patientId={patient.id}/>}
       <VisitTools visits={upcoming}/>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
