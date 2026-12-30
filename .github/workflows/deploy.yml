@@ -17,9 +17,17 @@ concurrency:
   group: pages-${{ github.ref }}
   cancel-in-progress: false
 
+# Match the temporary checkout repository to the project's default branch.
+env:
+  GIT_CONFIG_COUNT: '1'
+  GIT_CONFIG_KEY_0: init.defaultBranch
+  GIT_CONFIG_VALUE_0: main
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      artifact_id: ${{ steps.pages.outputs.artifact_id }}
     steps:
       - uses: actions/checkout@v7
 
@@ -43,7 +51,8 @@ jobs:
       - name: Build
         run: npm run build
 
-      - uses: actions/upload-pages-artifact@v5
+      - id: pages
+        uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main'
         with:
           path: dist
@@ -112,5 +121,36 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/configure-pages@v6
-      - id: deployment
-        uses: actions/deploy-pages@v5
+      # deploy-pages v5 still bundles a dependency on Node's deprecated punycode module.
+      - name: Publish the verified build to GitHub Pages
+        id: deployment
+        uses: actions/github-script@v9
+        timeout-minutes: 12
+        env:
+          ARTIFACT_ID: ${{ needs.build.outputs.artifact_id }}
+        with:
+          script: |
+            const artifact = Number(process.env.ARTIFACT_ID)
+            if (!Number.isSafeInteger(artifact) || artifact <= 0) throw Error('Missing Pages artifact ID')
+            const route = '/repos/{owner}/{repo}/pages/deployments'
+            const { data } = await github.request('POST ' + route, {
+              ...context.repo,
+              artifact_id: artifact,
+              pages_build_version: context.sha,
+              oidc_token: await core.getIDToken()
+            })
+            const id = data.id || data.status_url?.split('/').pop() || context.sha
+            const target = { ...context.repo, id }
+            core.setOutput('page_url', data.page_url)
+            const deadline = Date.now() + 600_000
+            while (Date.now() < deadline) {
+              await new Promise(resolve => setTimeout(resolve, 5000))
+              const { data: { status } } = await github.request('GET ' + route + '/{id}', { ...target, request: { retries: 3 } })
+              core.info('Pages deployment ' + id + ' is ' + status)
+              if (status === 'succeed') return
+              if (['deployment_failed', 'deployment_content_failed', 'deployment_cancelled', 'deployment_lost'].includes(status)) {
+                throw Error('Pages deployment ended with ' + status)
+              }
+            }
+            await github.request('POST ' + route + '/{id}/cancel', target)
+            throw Error('Pages deployment timed out')
